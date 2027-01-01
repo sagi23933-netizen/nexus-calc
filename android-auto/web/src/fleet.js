@@ -81,6 +81,29 @@ function lampMaterial(head) {
   }; m.customProgramCacheKey = () => `lamp${head}`; return m;
 }
 
+/** The models come with their wheels welded on. Every loose piece that lies inside a wheel's drum is marked with its hub, and the shader turns it there. */
+export function hubs(parts) {
+  const pieces = []; for (const part of parts) {
+    const P = part.geo.attributes.position.array, I = part.geo.index.array, n = P.length / 3, at = new Map(), weld = new Int32Array(n), q = (v) => Math.round(v * 2000) + 16384;
+    for (let i = 0; i < n; i++) { const k = (q(P[i * 3]) * 32768 + q(P[i * 3 + 1])) * 32768 + q(P[i * 3 + 2]); const f = at.get(k); if (f === undefined) at.set(k, (weld[i] = i)); else weld[i] = f; }
+    const root = Int32Array.from({ length: n }, (_, i) => i), find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
+    for (let i = 0; i < I.length; i += 3) { const a = find(weld[I[i]]); root[find(weld[I[i + 1]])] = a; root[find(weld[I[i + 2]])] = a; }
+    const own = new Map(); for (let i = 0; i < n; i++) { const r = find(weld[i]); let c = own.get(r); if (!c) own.set(r, (c = { part, v: [], lo: [9, 9, 9], hi: [-9, -9, -9] })); c.v.push(i); for (let d = 0; d < 3; d++) { const x = P[i * 3 + d]; if (x < c.lo[d]) c.lo[d] = x; if (x > c.hi[d]) c.hi[d] = x; } } pieces.push(...own.values());
+  }
+  const found = []; for (const c of pieces) { const h = c.hi[1] - c.lo[1], l = c.hi[2] - c.lo[2]; if (h < 0.5 || h > 1.15 || Math.abs(h - l) > h * 0.08 || c.lo[1] > 0.05 || c.hi[0] - c.lo[0] > 0.9 || c.lo[0] * c.hi[0] < 0) continue; const x = (c.lo[0] + c.hi[0]) / 2, y = (c.lo[1] + c.hi[1]) / 2, z = (c.lo[2] + c.hi[2]) / 2; if (!found.some((f) => f.x * x > 0 && Math.abs(f.z - z) < 0.3)) found.push({ x, y, z, r: h / 2 }); }
+  for (const c of pieces) { const f = found.find((w) => w.x * c.lo[0] > 0 && w.x * c.hi[0] > 0 && Math.max(w.y - c.lo[1], c.hi[1] - w.y, w.z - c.lo[2], c.hi[2] - w.z) < w.r + 0.012); if (!f) continue; c.part.hub ??= new Float32Array((c.part.geo.attributes.position.count) * 4); for (const i of c.v) c.part.hub.set([f.x, f.y, f.z, f.z < 0 ? 2 : 1], i * 4); }
+  for (const p of parts) if (p.hub) p.geo.setAttribute('aHub', new THREE.BufferAttribute(p.hub, 4)); return found;
+}
+/** aHub: hub and kind (1 = turns, 2 = also steers); aRoll: how far this car's wheels have turned, and their steering angle. */
+function rolling(m) {
+  const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (sh, r) => {
+    was.call(m, sh, r); sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec4 aHub; attribute vec2 aRoll;
+      vec3 rolled(vec3 p){ float c=cos(aRoll.x), s=sin(aRoll.x); p=vec3(p.x,p.y*c+p.z*s,p.z*c-p.y*s); if(aHub.w>1.5){ float a=cos(aRoll.y), b=sin(aRoll.y); p=vec3(p.x*a-p.z*b,p.y,p.z*a+p.x*b); } return p; }`)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif(aHub.w>.5) objectNormal=rolled(objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\nif(aHub.w>.5) transformed=rolled(transformed-aHub.xyz)+aHub.xyz;');
+  }; m.customProgramCacheKey = () => `roll${key}`; return m;
+}
+
 /** Vehicle types ready for instancing. */
 export function buildFleet(models) {
   const tail = lampMaterial(false), head = lampMaterial(true), glass = new THREE.MeshPhysicalMaterial({ color: 0x05070a, metalness: 0.1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 1.25, side: THREE.DoubleSide });
@@ -88,20 +111,20 @@ export function buildFleet(models) {
   const plates = new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.45, side: THREE.DoubleSide });
   return Object.entries(SPEC).map(([name, spec], n) => {
     const src = models[name], box = new THREE.Box3(), parts = []; for (const p of src) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); } const size = box.getSize(new THREE.Vector3());
-    const biggest = src.filter((p) => p.role === 'tex' || p.role === 'paint' || p.role === 'col').sort((a, b) => b.geo.index.count - a.geo.index.count)[0];
+    const axles = hubs(src), own = (p, m) => (p.hub ? rolling(m === chrome || m === trim || m === glass ? m.clone() : m) : m); const biggest = src.filter((p) => p.role === 'tex' || p.role === 'paint' || p.role === 'col').sort((a, b) => b.geo.index.count - a.geo.index.count)[0];
     for (const p of src) {
       if (p.role === 'tail' || p.role === 'head') { parts.push({ geo: p.geo, mat: new THREE.MeshStandardMaterial({ map: p.map, roughness: 0.2, side: THREE.DoubleSide }) }); continue; }
       const painted = p.role === 'paint' || (p === biggest && (spec.tint === 'vertex' || name === 'duster' || name === 'boxtruck'));
-      if (painted) parts.push({ geo: p.geo, mat: paintMaterial(p, p.role === 'paint' && !p.map ? null : spec.tint), farMat: paintMaterial(p, p.role === 'paint' && !p.map ? null : spec.tint, true), tinted: true, body: true });
-      else if (p.role === 'glass') parts.push({ geo: p.geo, mat: glass }); else if (p.role === 'chrome') parts.push({ geo: p.geo, mat: chrome });
-      else parts.push({ geo: p.geo, mat: p.role === 'col' ? trim : new THREE.MeshStandardMaterial({ map: p.map, color: p.color, roughness: 0.6, side: THREE.DoubleSide }), body: p === biggest || p.geo.index.count > 4500 });
+      if (painted) parts.push({ geo: p.geo, mat: own(p, paintMaterial(p, p.role === 'paint' && !p.map ? null : spec.tint)), farMat: own(p, paintMaterial(p, p.role === 'paint' && !p.map ? null : spec.tint, true)), tinted: true, body: true });
+      else if (p.role === 'glass') parts.push({ geo: p.geo, mat: glass }); else if (p.role === 'chrome') parts.push({ geo: p.geo, mat: own(p, chrome) });
+      else parts.push({ geo: p.geo, mat: own(p, p.role === 'col' ? trim : new THREE.MeshStandardMaterial({ map: p.map, color: p.color, roughness: 0.6, side: THREE.DoubleSide })), body: p === biggest || p.geo.index.count > 4500 });
     }
     const solid = src.filter((p) => p.role !== 'glass'), T = lens(solid, 1, spec.tail), H = lens(solid, -1, spec.head);
     parts.push({ geo: T.geo, mat: tail, lamp: 'tail' }, { geo: H.geo, mat: head, lamp: 'head' });
     if (spec.bar) { const b = lens(solid, 1, [0.05, 0.72, ...spec.bar], 0.02); parts.push({ geo: b.geo, mat: tail, lamp: 'tail' }); }
     const pl = [1, -1].map((dir, i) => { const y = spec.plate[i], f = surface(solid, dir, [-PLATE[0] / 2, PLATE[0] / 2, y - PLATE[1] / 2, y + PLATE[1] / 2], 6, 2), z = Math.max(...f.D) + 0.012, g = new THREE.PlaneGeometry(...PLATE), U = g.attributes.uv; for (let k = 0; k < 4; k++) U.setXY(k, (n % 2) * 0.5 + U.getX(k) * 0.5, 1 - ((n >> 1) % 4) * 0.25 - 0.25 + 0.03 + U.getY(k) * 0.19); if (dir < 0) g.rotateY(Math.PI); return g.translate(0, y, z * dir); });
     for (const g of pl) parts.push({ geo: g, mat: plates });
-    return { name, w: spec.w, heavy: !!spec.heavy, bus: !!spec.bus, L: size.z, W: size.x, parts, lampX: (spec.tail[0] + spec.tail[1]) / 2, headX: (spec.head[0] + spec.head[1]) / 2, lampY: [(spec.tail[2] + spec.tail[3]) / 2, (spec.head[2] + spec.head[3]) / 2], tz: T.z, hz: H.z };
+    return { name, wr: axles[0]?.r ?? 0.33, base: axles.length ? Math.max(...axles.map((a) => a.z)) - Math.min(...axles.map((a) => a.z)) : 2.7, w: spec.w, heavy: !!spec.heavy, bus: !!spec.bus, L: size.z, W: size.x, parts, lampX: (spec.tail[0] + spec.tail[1]) / 2, headX: (spec.head[0] + spec.head[1]) / 2, lampY: [(spec.tail[2] + spec.tail[3]) / 2, (spec.head[2] + spec.head[3]) / 2], tz: T.z, hz: H.z };
   });
 }
 /* What Israeli roads look like: mostly white, silver and grey. */

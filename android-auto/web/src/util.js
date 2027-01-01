@@ -20,3 +20,6 @@ export function curve(pts) {
       + (-2 * t3 + 3 * t2) * pts[i + 1][1] + (t3 - t2) * h * m[i + 1];
   };
 }
+
+/** How fast a wheel is drawn turning. Up to a brisk walk it is the true rate; above it a screen's frames would make the spokes seem to stand still or run backwards, so the picture stays just behind and the blur tells the speed. rad/s. */
+export const seenSpin = (w) => (w < 9 ? w : 9 + 9 * (1 - Math.exp(-(w - 9) / 45)));

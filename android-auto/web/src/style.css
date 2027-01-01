@@ -17,16 +17,16 @@ svg{display:block}
 .pane{will-change:transform,opacity}.pane.gone,[hidden]:not(.pane){display:none!important}
 
 #hud{position:fixed;font-variant-numeric:tabular-nums;pointer-events:none}#hud>*{position:absolute}
-#clock{left:calc(var(--u)*3);top:calc(var(--u)*3);width:calc(var(--u)*25);height:calc(var(--u)*25);border-radius:50%}
-#clock svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}#clock .ring{fill:none;stroke:currentColor;stroke-width:.5;opacity:.28}#clock .min{fill:none;stroke:currentColor;stroke-width:.9;opacity:.5}#clock .hr{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
-#clock .hand{fill:currentColor;will-change:transform}#clock .lit{fill:#fff;opacity:.34}.night #clock .lit{fill:#000;opacity:.28}#clock .shade{fill:#000;opacity:.2}#clock .ss{fill:var(--hot)}#clock .pin{fill:#fff}
-#clock b{position:absolute;left:0;right:0;top:63.5%;text-align:center;font-size:calc(var(--u)*3.3);font-weight:500;letter-spacing:.07em;line-height:1;direction:ltr}
+/* Time and weather: one small line that floats, like the status line of the car's own screen. */
+#clock{left:calc(var(--u)*3.6);top:calc(var(--u)*3.4);display:flex;align-items:center;direction:ltr;gap:calc(var(--u)*1.1);font-size:max(15px,calc(var(--u)*3.8));font-weight:700;letter-spacing:.005em;line-height:1;white-space:nowrap;color:#eef1ff;text-shadow:0 0 calc(var(--u)*.35) rgba(0,0,20,.6),0 calc(var(--u)*.25) calc(var(--u)*1.3) rgba(0,0,20,.6)}#clock b{font-weight:700}
+#wIcon{margin-left:calc(var(--u)*2);width:1.5em;height:1.25em;filter:drop-shadow(0 calc(var(--u)*.2) calc(var(--u)*.5) rgba(0,0,20,.45))}#wIcon:empty,#deg:empty{display:none}#wIcon svg{display:block;width:100%;height:100%;overflow:visible}
 /* The speed stands in the middle at the top with the limit beside it, as on the car's own screen. */
-#pace{left:var(--cx,50%);top:calc(var(--u)*3);display:flex;align-items:center;gap:calc(var(--u)*2.4);padding:calc(var(--u)*1.7) calc(var(--u)*4) calc(var(--u)*1.5);border-radius:calc(var(--u)*6);direction:ltr;text-align:center;perspective:calc(var(--u)*60)}#pace>div:last-child{min-width:calc(var(--u)*17)}
-#speed{display:block;font-size:calc(var(--u)*13.5);font-weight:500;line-height:.84;letter-spacing:-.02em;transition:color .3s}
-.unit{font-size:calc(var(--u)*3.1);font-weight:500;line-height:1;margin-top:calc(var(--u)*.7)}
-.over #speed{color:#c50f12}.night.over #speed{color:#ff7a6c}
-#limit{width:calc(var(--u)*10.5);height:calc(var(--u)*10.5);border-radius:50%;background:#fff;color:#111;border:calc(var(--u)*1.2) solid #d3121b;display:grid;place-items:center;font-size:calc(var(--u)*4.7);font-weight:600;letter-spacing:-.02em;box-shadow:0 calc(var(--u)*.3) calc(var(--u)*1) rgba(0,0,0,.25)}#limit.turn{animation:over .52s ease-in-out}
+#pace{left:var(--cx,50%);top:calc(var(--u)*2.6);display:flex;align-items:center;gap:calc(var(--u)*3);direction:ltr;text-align:center;color:#fff;perspective:calc(var(--u)*60)}#pace>div:last-child{min-width:calc(var(--u)*17)}
+/* No plate behind them: the figures hang in the air over the road and carry their own shade, so they read against a white sky and a dark street alike. */
+#speed{display:block;font-size:calc(var(--u)*16);font-weight:600;line-height:.84;letter-spacing:-.025em;transition:color .3s;text-shadow:0 calc(var(--u)*.12) calc(var(--u)*.25) rgba(0,0,0,.55),0 calc(var(--u)*.5) calc(var(--u)*1.6) rgba(0,0,0,.5),0 calc(var(--u)*1.4) calc(var(--u)*4.5) rgba(0,0,0,.42)}
+.unit{font-size:calc(var(--u)*3.3);font-weight:600;line-height:1;margin-top:calc(var(--u)*.8);text-shadow:0 0 calc(var(--u)*.3) rgba(0,0,0,.7),0 calc(var(--u)*.3) calc(var(--u)*1.4) rgba(0,0,0,.65)}
+.over #speed{color:#ff4b3e}
+#limit{width:calc(var(--u)*12);height:calc(var(--u)*12);border-radius:50%;background:radial-gradient(circle at 36% 28%,#fff 40%,#e9ebee);color:#111;border:calc(var(--u)*1.35) solid #d3121b;display:grid;place-items:center;font-size:calc(var(--u)*5.4);font-weight:700;letter-spacing:-.02em;box-shadow:0 0 0 max(1px,calc(var(--u)*.16)) rgba(255,255,255,.85),0 calc(var(--u)*.5) calc(var(--u)*1.2) rgba(0,0,0,.45),0 calc(var(--u)*1.6) calc(var(--u)*4) rgba(0,0,0,.4)}#limit.turn{animation:over .52s ease-in-out}
 @keyframes over{50%{transform:rotateY(90deg) scale(1.15)}50.01%{transform:rotateY(-90deg) scale(1.15)}}
 #note{left:var(--cx,50%);top:calc(var(--u)*25);padding:calc(var(--u)*1.1) calc(var(--u)*3.4);border-radius:calc(var(--u)*5);font-size:calc(var(--u)*3.4);font-weight:600;white-space:nowrap}
 #sprint{left:50%;top:calc(var(--u)*34);transform:translateX(-50%) perspective(600px) rotateX(70deg) scale(.6);font-size:calc(var(--u)*6);font-weight:800;text-shadow:0 0 calc(var(--u)*1.1) rgba(0,0,0,.75);opacity:0;transition:opacity .4s,transform .7s cubic-bezier(.2,1.5,.4,1);white-space:nowrap}#sprint.on{opacity:1;transform:translateX(-50%) perspective(600px)}

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
-import { clamp, curve, lerp, smooth } from './util.js';
+import { clamp, curve, lerp, seenSpin, smooth } from './util.js';
 import { lighter } from './assets.js';
 import RIM from './rim.json';
 import { EMBLEM, metal, paintWord, wordGeometry } from './lettering.js';
@@ -172,19 +172,52 @@ function bodyMaterial(u, glass = false) {
 /* ---- Wheels: spokes traced from the photo ---- */
 const HOLES = [[[-0.0917, 0.2383], [-0.0697, 0.2503], [-0.033, 0.2597], [0.0017, 0.2617], [0.0083, 0.213], [0.0137, 0.163], [0.0057, 0.125], [-0.0017, 0.0997], [-0.0063, 0.0763], [-0.017, 0.0763], [-0.0237, 0.1023], [-0.043, 0.1183], [-0.0597, 0.1397], [-0.0743, 0.1797]], [[0.085, 0.249], [0.1163, 0.2397], [0.1457, 0.2243], [0.127, 0.173], [0.1083, 0.133], [0.0777, 0.097], [0.037, 0.065], [0.0283, 0.0697], [0.0297, 0.113], [0.037, 0.163], [0.0523, 0.1997]]];
 function dish(g) { const P = g.attributes.position; for (let i = 0; i < P.count; i++) { const r = Math.hypot(P.getX(i), P.getY(i)); P.setZ(i, P.getZ(i) - 0.030 * (1 - smooth(0.05, 0.27, r)) - 0.008 * smooth(0.25, 0.276, r)); } g.computeVertexNormals(); return g; }
-function wheel() {
+/* The rim as the eye has it at speed: the same outline, smeared along the turn. One picture of the face, sampled several times round. */
+function rimPicture() {
+  const c = document.createElement('canvas'); c.width = c.height = 512; const q = c.getContext('2d'), K = 256 / 0.28; q.translate(256, 256); q.scale(K, -K);
+  const path = (p) => { q.beginPath(); p.forEach(([x, y], i) => (i ? q.lineTo(x, y) : q.moveTo(x, y))); q.closePath(); q.fill(); };
+  q.fillStyle = '#0b0c0e'; q.beginPath(); q.arc(0, 0, 0.2765, 0, Math.PI * 2); q.fill(); q.globalCompositeOperation = 'destination-out'; for (const h of HOLES) for (let k = 0; k < 5; k++) { const a = (k * 2 * Math.PI) / 5, co = Math.cos(a), s = Math.sin(a); path(h.map(([x, y]) => [x * co - y * s, x * s + y * co])); }
+  q.globalCompositeOperation = 'source-over'; q.fillStyle = '#d3d7db'; for (const p of RIM) path(p); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+/* Lettering that runs round the sidewall, as raised rubber. */
+function sidewall() { const c = document.createElement('canvas'); c.width = 2048; c.height = 96; const q = c.getContext('2d'); q.fillStyle = '#000'; q.fillRect(0, 0, 2048, 96); q.fillStyle = '#fff'; q.textBaseline = 'middle'; q.font = '800 62px "Heebo Variable", sans-serif'; q.letterSpacing = '10px'; q.fillText('255/45 R20', 60, 50); q.font = '600 34px "Heebo Variable", sans-serif'; q.letterSpacing = '5px'; q.fillText('105W  XL   RADIAL  TUBELESS', 640, 50); q.fillText('EV   OUTSIDE   M+S', 1420, 50); const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8; return t; }
+/** Tread blocks, sidewall lettering and the dust of the road, all in the rubber itself. */
+function rubberMaterial(R) {
+  const m = new THREE.MeshStandardMaterial({ color: 0x0d0d0e, roughness: 0.86 }), word = { value: sidewall() };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uBlur = R.uBlur; sh.uniforms.uWord = word; sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vW; uniform float uBlur; uniform sampler2D uWord; float gTread;
+      float slot(float x,float w){ float a=max(fwidth(x),.001); x=abs(fract(x)-.5); return (1.-smoothstep(w-a*.5,w+a*.5,x))*(1.-smoothstep(.35,1.,a)); }`)
+      .replace('#include <color_fragment>', `float wr=length(vW.xy), wa=atan(vW.y,vW.x)/6.2831853, wz=abs(vW.z), face=smoothstep(.3425,.3465,wr);
+      float sh1=slot(wa*62.+vW.z*5.5*sign(vW.z),.13)*step(.060,wz), sh2=slot(wa*62.+.5+vW.z*9.,.07)*step(.020,wz)*step(wz,.055), sh3=slot(wa*124.,.05)*step(wz,.0155); gTread=max(sh1,max(sh2*.85,sh3*.6))*face;
+      float soft=mix(gTread,face*.20,uBlur), dust=.5+.5*sin(wa*6.2831853*2.+1.7*sin(wa*6.2831853*3.)), film=face*(.55+.75*dust);
+      vec3 rub=diffuseColor.rgb*(1.+film*1.9)+vec3(.010,.009,.007)*film; rub*=1.-.86*soft;
+      float tv=(wr-.2955)/.036; if(vW.z>0.&&tv>0.&&tv<1.){ float ink=texture2D(uWord,vec2(-wa*2.,tv)).r; rub+=vec3(.060)*ink*(1.-uBlur*.8); } rub*=1.+.35*(1.-face)*smoothstep(.0016,.0004,abs(wr-.2925))+.5*(1.-face)*smoothstep(.0016,.0004,abs(wr-.3345));
+      diffuseColor.rgb=rub;`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      { float h=-gTread*.0035*(1.-uBlur); vec3 px=dFdx(vViewPosition), py=dFdy(vViewPosition); vec3 r1=cross(py,normal), r2=cross(normal,px); float det=dot(px,r1); vec3 gr=sign(det)*(dFdx(h)*r1+dFdy(h)*r2); normal=normalize(abs(det)*normal+gr); }`);
+  }; return m;
+}
+function smearMaterial(R) {
+  const m = new THREE.MeshStandardMaterial({ map: (R.picture ??= rimPicture()), metalness: 0.35, roughness: 0.34, transparent: true, depthWrite: false });
+  m.onBeforeCompile = (sh) => { sh.uniforms.uArc = R.uArc; sh.uniforms.uFade = R.uFade; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uArc,uFade;').replace('#include <map_fragment>', `vec4 acc=vec4(0.); vec2 c0=vMapUv-.5; float j=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453); for(int i=0;i<12;i++){ float a=uArc*((float(i)+j)/12.-.5), c=cos(a), s=sin(a); vec4 t=texture2D(map,vec2(c0.x*c-c0.y*s,c0.x*s+c0.y*c)+.5); acc+=vec4(t.rgb*t.a,t.a); } acc/=12.; diffuseColor=vec4(acc.rgb/max(acc.a,.001),acc.a*uFade);`); }; return m;
+}
+function wheel(R) {
   const g = new THREE.Group(), fixed = new THREE.Group(), add = (to, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); to.add(m); return m; };
-  const rubber = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.82 }), dark = new THREE.MeshPhysicalMaterial({ color: 0x08090a, roughness: 0.35, metalness: 0.5, clearcoat: 0.6 }), cut = new THREE.MeshStandardMaterial({ color: 0xdfe2e5, metalness: 0.35, roughness: 0.3 }), barrel = new THREE.MeshStandardMaterial({ color: 0x111214, metalness: 0.6, roughness: 0.45, side: THREE.DoubleSide }), steel = new THREE.MeshStandardMaterial({ color: 0x9a9da1, metalness: 0.55, roughness: 0.4 }), cal = new THREE.MeshStandardMaterial({ color: 0xa9acb0, metalness: 0.4, roughness: 0.4 });
+  const rubber = rubberMaterial(R), nave = new THREE.MeshPhysicalMaterial({ color: 0x08090a, roughness: 0.35, metalness: 0.5, clearcoat: 0.6 }), dark = new THREE.MeshPhysicalMaterial({ color: 0x08090a, roughness: 0.35, metalness: 0.5, clearcoat: 0.6 }), cut = new THREE.MeshStandardMaterial({ color: 0xdfe2e5, metalness: 0.35, roughness: 0.3 }), barrel = new THREE.MeshStandardMaterial({ color: 0x111214, metalness: 0.6, roughness: 0.45, side: THREE.DoubleSide }), steel = new THREE.MeshStandardMaterial({ color: 0x9a9da1, metalness: 0.55, roughness: 0.4 }), cal = new THREE.MeshStandardMaterial({ color: 0xa9acb0, metalness: 0.4, roughness: 0.4 });
   const w = HERO.tw / 2, V = (r, y) => new THREE.Vector2(r, y); // outboard face at +y before rotation
   const tyre = new THREE.LatheGeometry([V(0.276, -w + 0.02), V(0.29, -w + 0.004), V(0.315, -w - 0.004), V(0.338, -w + 0.006), V(0.349, -w + 0.022), V(0.3545, -w + 0.045), ...[-0.06, -0.055, -0.02, -0.015, 0.015, 0.02, 0.055, 0.06].flatMap((y, i) => (i % 2 ? [V(0.348, y - 0.0005), V(0.355, y + 0.0005)] : [V(0.355, y - 0.0005), V(0.348, y + 0.0005)])), V(0.3545, w - 0.045), V(0.349, w - 0.022), V(0.338, w - 0.006), V(0.315, w + 0.004), V(0.29, w - 0.004), V(0.276, w - 0.02)], 72).rotateX(H); add(g, tyre, rubber).castShadow = true;
   add(g, new THREE.LatheGeometry([V(0.277, w - 0.015), V(0.277, w - 0.022), V(0.268, w - 0.03), V(0.255, 0), V(0.25, -w + 0.02)], 72).rotateX(H), barrel);
   const disc = new THREE.Shape(); disc.absarc(0, 0, 0.2765, 0, Math.PI * 2); for (const h of HOLES) for (let k = 0; k < 5; k++) { const a = (k * 2 * Math.PI) / 5, c = Math.cos(a), s = Math.sin(a), q = new THREE.Path(h.map(([x, y]) => V(x * c - y * s, x * s + y * c))); disc.holes.push(q); }
   const opt = (d, b) => ({ depth: d, bevelEnabled: true, bevelThickness: b, bevelSize: b * 0.7, bevelOffset: -b * 0.7, bevelSegments: 2, curveSegments: 72 }); add(g, dish(new THREE.ExtrudeGeometry(disc, opt(0.03, 0.006))).translate(0, 0, w - 0.05), dark);
   add(g, dish(new THREE.ExtrudeGeometry(RIM.map((p) => new THREE.Shape(p.map(([x, y]) => V(x, y)))), { ...opt(0.006, 0.0016), bevelOffset: 0.0004 })).translate(0, 0, w - 0.0165), cut);
-  const hub = w - 0.05; add(g, new THREE.CylinderGeometry(0.031, 0.033, 0.03, 32).rotateX(H), dark, 0, 0, hub + 0.008); for (let k = 0; k < 5; k++) { const a = (k * 2 * Math.PI) / 5 + 1.78; add(g, new THREE.CylinderGeometry(0.0095, 0.0095, 0.022, 6).rotateX(H), steel, Math.cos(a) * 0.055, Math.sin(a) * 0.055, hub + 0.006); }
+  const hub = w - 0.05; add(g, new THREE.CylinderGeometry(0.031, 0.033, 0.03, 32).rotateX(H), nave, 0, 0, hub + 0.008); for (let k = 0; k < 5; k++) { const a = (k * 2 * Math.PI) / 5 + 1.78; add(g, new THREE.CylinderGeometry(0.0095, 0.0095, 0.022, 6).rotateX(H), steel, Math.cos(a) * 0.055, Math.sin(a) * 0.055, hub + 0.006); }
   const lc = document.createElement('canvas'); lc.width = 128; lc.height = 32; const lg = lc.getContext('2d'); lg.fillStyle = '#dfe3e7'; lg.font = '700 24px "Heebo Variable", sans-serif'; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.letterSpacing = '4px'; paintWord(lg, 'ZEEKR', 9, 8, 15); const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace; add(g, new THREE.PlaneGeometry(0.042, 0.0105), new THREE.MeshStandardMaterial({ map: lt, transparent: true, metalness: 0.6, roughness: 0.3 }), 0, 0, hub + 0.0245);
   add(fixed, new THREE.CylinderGeometry(0.19, 0.19, 0.026, 56).rotateX(H), steel, 0, 0, 0.0); add(fixed, new THREE.CylinderGeometry(0.085, 0.085, 0.05, 32).rotateX(H), dark, 0, 0, 0.012); const cs = new THREE.Shape(); cs.absarc(0, 0, 0.215, -0.42, 0.42); cs.absarc(0, 0, 0.13, 0.42, -0.42, true); add(fixed, new THREE.ExtrudeGeometry(cs, { depth: 0.07, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2 }).rotateZ(Math.PI - 0.1), cal, 0, 0, -0.03);
-  compact(g); compact(fixed); return { g, fixed, main: [rubber, dark, cut] };
+  // The smeared face: drawn in place of the sharp one once the spokes can no longer be followed.
+  const P = [], U = [], I = []; for (let i = 0; i <= 6; i++) for (let k = 0; k <= 48; k++) { const r = 0.034 + (0.2765 - 0.034) * (i / 6), a = (k / 48) * Math.PI * 2, x = Math.cos(a) * r, y = Math.sin(a) * r; P.push(x, y, 0); U.push(0.5 + x / 0.56, 0.5 + y / 0.56); if (i && k) { const q = i * 49 + k; I.push(q - 50, q - 1, q - 49, q - 49, q - 1, q); } }
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); sg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); sg.setIndex(I); const smear = add(g, dish(sg).translate(0, 0, w - 0.0075), smearMaterial(R)); smear.visible = false; smear.renderOrder = 1;
+  compact(g); compact(fixed); return { g, fixed, main: [rubber, dark, cut], smear, sharp: g.children.filter((m) => m.material === dark || m.material === cut) };
 }
 
 /** Join what shares a material: one draw call instead of many, same picture. */
@@ -225,7 +258,7 @@ export function buildHero() {
   {
     const hide = new THREE.MeshStandardMaterial({ color: 0x77736c, roughness: 0.75 }), soft = new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.85 }), R = (w, h, d, r = 0.05) => { const q = new THREE.Shape(), a = w / 2 - r, c = h / 2 - r; q.moveTo(-a, -c - r); q.absarc(a, -c, r, -H, 0); q.absarc(a, c, r, 0, H); q.absarc(-a, c, r, H, Math.PI); q.absarc(-a, -c, r, Math.PI, Math.PI * 1.5); return new THREE.ExtrudeGeometry(q, { depth: d - 0.04, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelOffset: -0.02, bevelSegments: 3, curveSegments: 6 }).translate(0, 0, -(d - 0.04) / 2); };
     for (const s of [-1, 1]) { const back = add(R(0.48, 0.66, 0.13, 0.12), hide, 0.37 * s, 0.86, 0.27); back.rotation.x = -0.34; const hr = add(R(0.27, 0.19, 0.11, 0.07), hide, 0.37 * s, 1.235, 0.375); hr.rotation.x = -0.2; add(R(0.5, 0.16, 0.5, 0.06), hide, 0.37 * s, 0.56, -0.02); const h2 = add(R(0.25, 0.13, 0.09, 0.05), hide, 0.38 * s, 1.17, 1.21); h2.rotation.x = -0.3; }
-    const rb = add(R(1.2, 0.6, 0.14, 0.1), hide, 0, 0.84, 1.13); rb.rotation.x = -0.4; add(R(1.36, 0.2, 0.4, 0.07), soft, 0, 0.90, -0.74); add(R(0.38, 0.215, 0.025, 0.02), new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 0.1, emissive: 0x3b6ea8, emissiveIntensity: 0.25 }), 0, 1.0, -0.5); add(new THREE.BoxGeometry(1.5, 0.02, 2.6), black, 0, 0.5, 0.3); add(new THREE.BoxGeometry(1.1, 0.02, 1.0), black, 0, 0.98, 1.75);
+    const rb = add(R(1.0, 0.6, 0.14, 0.1), hide, 0, 0.84, 1.13); rb.rotation.x = -0.4; add(R(1.36, 0.2, 0.4, 0.07), soft, 0, 0.90, -0.74); add(R(0.38, 0.215, 0.025, 0.02), new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 0.1, emissive: 0x3b6ea8, emissiveIntensity: 0.25 }), 0, 1.0, -0.5); add(new THREE.BoxGeometry(1.5, 0.02, 2.6), black, 0, 0.5, 0.3); add(new THREE.BoxGeometry(1.1, 0.02, 1.0), black, 0, 0.98, 1.75);
     const rim = add(new THREE.TorusGeometry(0.175, 0.016, 10, 36), soft, -0.37, 0.96, -0.37); rim.rotation.x = -0.42; const hub = add(R(0.17, 0.1, 0.05, 0.04), soft, -0.37, 0.955, -0.39); hub.rotation.x = -0.42; for (const s of [-1, 1]) { const sp = add(new THREE.BoxGeometry(0.09, 0.03, 0.02), soft, -0.37 + s * 0.12, 0.957, -0.38); sp.rotation.x = -0.42; } add(R(0.25, 0.065, 0.04, 0.02), soft, 0, 1.265, -0.36);
   }
   // Roof rails: a slim fin that grows out of the roof and back into it.
@@ -263,8 +296,13 @@ export function buildHero() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const f = g.toNonIndexed(); f.computeVertexNormals(); add(f, gloss);
   }
   // Wheels.
-  const wheels = []; for (const s of [-1, 1]) for (const [z, front] of [[-AX, true], [AX, false]]) { const piv = new THREE.Group(), spin = new THREE.Group(), face = new THREE.Group(), w = wheel(); spin.add(w.g); face.add(spin, w.fixed); face.rotation.y = s * H; piv.position.set(s * HERO.track, HERO.wr, z); piv.add(face); root.add(piv); wheels.push({ piv, spin, front, side: s, main: w.main }); if (!front && s > 0) w.fixed.rotation.y = 0; }
+  const R = { uArc: { value: 0 }, uFade: { value: 0 }, uBlur: { value: 0 } }; let turned = 0; const wheels = []; for (const s of [-1, 1]) for (const [z, front] of [[-AX, true], [AX, false]]) { const piv = new THREE.Group(), spin = new THREE.Group(), face = new THREE.Group(), w = wheel(R); spin.add(w.g); face.add(spin, w.fixed); face.rotation.y = s * H; piv.position.set(s * HERO.track, HERO.wr, z); piv.add(face); root.add(piv); wheels.push({ piv, spin, front, side: s, main: w.main, smear: w.smear, sharp: w.sharp }); if (!front && s > 0) w.fixed.rotation.y = 0; }
   // Soft occlusion on the ground.
   const contact = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 5.5).rotateX(-H), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 v; void main(){ v=(uv*2.-1.)*vec2(1.25,2.75); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; void main(){ vec2 d=max(abs(v)-vec2(.70,2.05),0.); float a=.86*pow(max(0.,1.-length(d)/.55),1.8); gl_FragColor=vec4(0.,0.,0.,a); }' })); contact.position.y = 0.016; contact.renderOrder = 2; root.add(contact);
-  compact(body); return { root, body, wheels, mats, u, contact, ghost, detail: lod, fixtures: wheels.flatMap((w) => w.spin.children[0].children.filter((m) => w.main.includes(m.material))), setPlate(t) { const n = plateTexture(t); mats.plate.map.dispose(); mats.plate.map = mats.plate.emissiveMap = n; mats.plate.needsUpdate = true; } };
+  /** Roll on for dt at v m/s, front wheels steered by `steer` (right is positive). */
+  const roll = (v, dt, steer) => {
+    const w = Math.abs(v) / HERO.wr, arc = Math.min((Math.PI * 2) / 5, w * 0.011); turned = (turned + Math.sign(v) * seenSpin(w) * dt) % (Math.PI * 2); R.uArc.value = arc; R.uFade.value = smooth(0.1, 0.26, arc); R.uBlur.value = smooth(4, 26, w); const blurred = R.uFade.value > 0.01, sharp = R.uFade.value < 0.99;
+    for (const q of wheels) { q.spin.rotation.z = -turned * q.side; if (q.front) q.piv.rotation.y = -steer; q.smear.visible = blurred; for (const m of q.sharp) m.visible = sharp; }
+  };
+  compact(body); return { root, body, wheels, roll, mats, u, contact, ghost, detail: lod, fixtures: wheels.flatMap((w) => w.spin.children[0].children.filter((m) => w.main.includes(m.material))), setPlate(t) { const n = plateTexture(t); mats.plate.map.dispose(); mats.plate.map = mats.plate.emissiveMap = n; mats.plate.needsUpdate = true; } };
 }
