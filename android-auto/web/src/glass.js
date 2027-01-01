@@ -32,7 +32,9 @@ class Pane {
 export class Glass {
   constructor() {
     this.panes = []; this.scene = new THREE.Scene(); this.camera = new THREE.OrthographicCamera(); this.g = 7; this.W = this.H = 1; this.geo = new THREE.PlaneGeometry(1, 1);
-    this.u = { tSoft: { value: null }, tSharp: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uDark: { value: 0 }, uSun: { value: new THREE.Vector2(-0.6, 0.8) } };
+    this.u = { tSoft: { value: null }, tSharp: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uDark: { value: 0 }, uSun: { value: new THREE.Vector2(-0.6, 0.8) } }; this.hot = 1; this.idle = 0;
+    // Asking the page where things lie makes the browser lay it out again, so it is asked only after something on it has changed.
+    const hud = document.getElementById('hud'), look = (l) => { for (const r of l) { if (r.type === 'attributes') { if (r.oldValue !== r.target.getAttribute(r.attributeName)) this.hot = Math.max(this.hot, 0.5); } else if (!hud?.contains(r.target)) this.hot = Math.max(this.hot, 1e-3); } }, mo = new MutationObserver(look); mo.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue: true, attributeFilter: ['class', 'hidden'] }); mo.observe(document.documentElement, { attributes: true, attributeOldValue: true, attributeFilter: ['style', 'class'] }); this.look = () => look(mo.takeRecords()); document.fonts?.ready.then(() => { this.hot = 1; });
   }
   mesh() {
     const u = { ...this.u, uM: { value: new THREE.Matrix4() }, uHalf: { value: new THREE.Vector2() }, uR: { value: 10 }, uA: { value: 0 }, uSweep: { value: 9 }, uG: { value: 7 } };
@@ -57,7 +59,8 @@ export class Glass {
   update(dt, { W, H, g, dark, sun }) {
     const moved = W !== this.W || H !== this.H; this.W = W; this.H = H; this.g = g; this.u.uDark.value = dark; if (sun !== undefined) this.u.uSun.value.set(Math.sin(sun), Math.max(0.35, Math.cos(sun))).normalize(); const eye = 0.62 * (W + H); N.set(2 / W, 0, 0, -1, 0, -2 / H, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1);
     for (const p of this.panes) { p.want = !p.el.hidden && (!p.when || p.when()); if (p.want !== !p.el.inert) p.el.inert = !p.want; if (p.want && p.el.classList.contains('gone')) { p.el.classList.remove('gone'); p.age = 0; p.fresh = true; } }
-    for (const p of this.panes) { // all reading first, so that the page is laid out once
+    this.look(); const ask = moved || this.hot > 0 || (this.idle += dt) > 1; if (ask) this.idle = 0; this.hot -= dt;
+    if (ask) for (const p of this.panes) { // all reading first, so that the page is laid out once
       if (p.el.classList.contains('gone')) { p.w = 0; continue; } let x = 0, y = 0; for (let e = p.el; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } p.w = p.el.offsetWidth; p.h = p.el.offsetHeight; const cx = x + p.w * (0.5 + p.ax), cy = y + p.h / 2; if (!p.fresh && !moved && p.cx !== undefined && p.want) { const ax = p.cx - cx, ay = p.cy - cy; if (Math.hypot(ax, ay) > 3.2 * g) { p.dx[0] += ax; p.dy[0] += ay; } } p.cx = cx; p.cy = cy; if (p.r === undefined || p.fresh || moved) { const r = getComputedStyle(p.el).borderTopLeftRadius, v = parseFloat(r) || 0; p.r = r.includes('%') ? (v / 100) * p.w : v; } p.fresh = false; if (p.from) { p.out = { ...p.out, x: (p.from[0] - cx) / g, y: (p.from[1] - cy - (p.slot ?? 0)) / g }; p.from = null; }
     }
     for (const p of this.panes) this.#move(p, dt, eye);

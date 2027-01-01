@@ -33,20 +33,20 @@ export function brandOf(name = '') { for (const [k, b] of Object.entries(BRANDS)
 
 /* Where each picture lies in the 1024 × 1024 sheet of a company: [x, y, w, h]. */
 export const SHEET = { mark: [0, 0, 512, 512], pump: [512, 0, 300, 512], word: [0, 520, 1024, 240], slab: [824, 0, 200, 512], board: [0, 768, 512, 256], tag: [520, 768, 496, 140] };
-/** Draw the sheet: the round mark, a pump's front, the words on the roof's edge, the tall sign. */
-export function sheet(b, cv = document.createElement('canvas')) {
+/** Draw the sheet, a picture at a time: the round mark, a pump's front, the words on the roof's edge, the tall sign. */
+export function* sheet(b, cv = document.createElement('canvas')) {
   cv.width = cv.height = 1024; const c = cv.getContext('2d'), at = (k, f) => { const [x, y, w, h] = SHEET[k]; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); f(w, h); c.restore(); }, mark = (x, y, s) => { c.save(); c.translate(x, y); c.scale(s, s); b.mark(c); c.restore(); };
   at('mark', (w, h) => mark(w / 2, h / 2, 500));
-  at('pump', (w, h) => { c.fillStyle = '#b9bec1'; c.fillRect(0, 0, w, h); c.fillStyle = b.pump; c.beginPath(); c.moveTo(0, 0); c.lineTo(w * 0.93, 0); c.quadraticCurveTo(w, 0, w * 0.97, h * 0.1); c.lineTo(w * 0.8, h * 0.9); c.quadraticCurveTo(w * 0.77, h, w * 0.66, h); c.lineTo(0, h); c.closePath(); c.fill(); c.lineWidth = 9; c.strokeStyle = b.key === 'paz' ? NAVY : 'rgba(255,255,255,.85)'; c.stroke(); mark(w * 0.3, h * 0.2, w * 0.42); });
-  at('slab', (w, h) => { const g = c.createLinearGradient(0, 0, w, 0); c.fillStyle = b.slab; c.fillRect(0, 0, w, h); g.addColorStop(0, 'rgba(255,255,255,.10)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.16)'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#111416'; c.beginPath(); c.roundRect(w * 0.12, h * 0.36, w * 0.76, h * 0.5, 8); c.fill(); word(c, b.own ? 'דלק' : b.he, w / 2, h * 0.2, 58, b.key === 'paz' ? YELLOW : '#fff', { max: w * 0.8 }); for (const [i, s] of ['95', 'סולר'].entries()) word(c, s, w / 2, h * (0.49 + i * 0.22), 44, '#dfe4e6', { weight: 700 }); });
-  at('word', (w, h) => {
+  yield; at('pump', (w, h) => { c.fillStyle = '#b9bec1'; c.fillRect(0, 0, w, h); c.fillStyle = b.pump; c.beginPath(); c.moveTo(0, 0); c.lineTo(w * 0.93, 0); c.quadraticCurveTo(w, 0, w * 0.97, h * 0.1); c.lineTo(w * 0.8, h * 0.9); c.quadraticCurveTo(w * 0.77, h, w * 0.66, h); c.lineTo(0, h); c.closePath(); c.fill(); c.lineWidth = 9; c.strokeStyle = b.key === 'paz' ? NAVY : 'rgba(255,255,255,.85)'; c.stroke(); mark(w * 0.3, h * 0.2, w * 0.42); });
+  yield; at('slab', (w, h) => { const g = c.createLinearGradient(0, 0, w, 0); c.fillStyle = b.slab; c.fillRect(0, 0, w, h); g.addColorStop(0, 'rgba(255,255,255,.10)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.16)'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#111416'; c.beginPath(); c.roundRect(w * 0.12, h * 0.36, w * 0.76, h * 0.5, 8); c.fill(); word(c, b.own ? 'דלק' : b.he, w / 2, h * 0.2, 58, b.key === 'paz' ? YELLOW : '#fff', { max: w * 0.8 }); for (const [i, s] of ['95', 'סולר'].entries()) word(c, s, w / 2, h * (0.49 + i * 0.22), 44, '#dfe4e6', { weight: 700 }); });
+  yield; at('word', (w, h) => {
     const mid = h / 2; if (b.key === 'sonol') { c.fillStyle = '#f6f7f7'; c.beginPath(); c.moveTo(w * 0.06, 0); c.lineTo(w * 0.94, 0); c.quadraticCurveTo(w * 0.9, h * 0.7, w * 0.76, h); c.lineTo(w * 0.24, h); c.quadraticCurveTo(w * 0.1, h * 0.7, w * 0.06, 0); c.fill(); word(c, 'סונול', w * 0.42, mid + 8, 210, '#0d57b0', { weight: 900, skew: 0.16 }); }
     else if (b.key === 'paz') { c.fillStyle = '#fff'; c.fillRect(w * 0.02, h * 0.06, w * 0.26, h * 0.88); mark(w * 0.15, mid, h * 0.92); word(c, 'yellow', w * 0.63, mid - 6, 190, '#d9151f', { weight: 800, dir: 'ltr' }); }
     else if (b.key === 'ten') { c.fillStyle = '#eef1f3'; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(w * 0.14, h * 0.1, w * 0.12, h * 0.9, w * 0.3, h); c.lineTo(w * 0.7, h); c.bezierCurveTo(w * 0.88, h * 0.9, w * 0.86, h * 0.1, w, 0); c.closePath(); c.fill(); c.strokeStyle = '#d9363c'; c.lineWidth = 8; c.stroke(); word(c, 'Ten', w * 0.62, mid + 8, 190, '#1d4b9a', { weight: 800, dir: 'ltr' }); }
     else if (b.key === 'alon') { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#0e6b41'); g.addColorStop(0.55, '#1fa04b'); g.addColorStop(1, '#a9d83c'); c.fillStyle = g; c.beginPath(); c.moveTo(w * 0.02, 0); c.lineTo(w, 0); c.bezierCurveTo(w * 0.86, h * 0.2, w * 0.84, h * 0.9, w * 0.66, h); c.lineTo(w * 0.02, h); c.closePath(); c.fill(); c.save(); c.translate(w * 0.13, mid); c.scale(h, h); waves(c, '#fff', 0.38); c.restore(); word(c, 'דור אלון', w * 0.47, mid + 8, 170, '#fff', { weight: 800, max: w * 0.46 }); }
     else word(c, b.he, w / 2, mid + 8, 180, b.key === 'delek' ? '#c40d2a' : '#1f3a5f', { max: w * 0.94 });
   });
-  at('board', (w, h) => { c.fillStyle = b.pump; c.fillRect(0, 0, w, h); mark(w * 0.78, h / 2, h * 0.8); word(c, 'שירות עצמי', w * 0.34, h * 0.5, 78, b.key === 'paz' ? NAVY : '#fff', { max: w * 0.56 }); });
-  at('tag', (w, h) => { c.fillStyle = '#c5161f'; c.fillRect(0, 0, w, h); word(c, 'yellow', w / 2, h / 2 - 2, 112, YELLOW, { dir: 'ltr' }); });
-  return cv;
+  yield; at('board', (w, h) => { c.fillStyle = b.pump; c.fillRect(0, 0, w, h); mark(w * 0.78, h / 2, h * 0.8); word(c, 'שירות עצמי', w * 0.34, h * 0.5, 78, b.key === 'paz' ? NAVY : '#fff', { max: w * 0.56 }); });
+  yield; at('tag', (w, h) => { c.fillStyle = '#c5161f'; c.fillRect(0, 0, w, h); word(c, 'yellow', w / 2, h / 2 - 2, 112, YELLOW, { dir: 'ltr' }); });
+  yield; return cv;
 }

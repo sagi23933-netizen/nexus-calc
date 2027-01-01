@@ -29,14 +29,14 @@ function picture(s, g) {
 
 /** The signs of the road on the right of the screen: each in its own shape, with nothing behind it. It flies out of its real place, and past the viewer once it is behind the car. */
 export class Rail {
-  constructor(glass, box, when) { Object.assign(this, { glass, box, when }); this.cards = new Map(); }
+  constructor(glass, box, when) { Object.assign(this, { glass, box, when }); this.cards = new Map(); this.high = box.offsetHeight; new ResizeObserver(() => { this.high = box.offsetHeight; }).observe(box); }
   #add(s, from, g) {
     const e = el('div', `card ${s.kind === 'board' ? 'wide' : ''}`), t = el('div', 't'), far = el('span', 'far'); e.setAttribute('aria-label', s.text ?? info(s.kind)[2] ?? 'שלט הכוונה'); if (s.kind === 'event') t.append(el('b', '', s.text)); t.append(far); e.append(picture(s, g), t); this.box.append(e);
     const pane = this.glass.add(e, { out: from ? { s: 0.06, ry: -75, rz: -8 } : { x: 44, ry: -80 }, when: () => this.when() && !pane.off, clear: true }); pane.from = from; return { s, pane, far };
   }
   /** signs: [{ id, kind, d, x, y, h … }] on our own road; x, y, h: where the sign stands. */
   update({ signs, along, camera, matrix, W, H, g }) {
-    const { cards } = this, on = this.when(), room = this.box.offsetHeight / g, list = on && signs ? choose(signs, along, cards, room) : on ? [] : [...cards.values()].filter((c) => !c.pane.off).map((c) => c.s), keep = new Set(list.map((s) => s.id));
+    const { cards } = this, on = this.when(), room = this.high / g, list = on && signs ? choose(signs, along, cards, room) : on ? [] : [...cards.values()].filter((c) => !c.pane.off).map((c) => c.s), keep = new Set(list.map((s) => s.id));
     for (const c of cards.values()) { const d = c.s.d - along; if (keep.has(c.s.id) || c.pane.off) continue; c.pane.gone = signs && d < 9 && d > -60 ? { x: 42, y: 9, z: 58, ry: -70, rz: 5 } : { x: 6, y: -3, rx: 82, s: 0.8 }; c.pane.off = true; c.pane.done = () => { c.pane.remove(); if (cards.get(c.s.id) === c) cards.delete(c.s.id); }; if (!c.pane.shown) c.pane.done(); }
     let y = 0; for (const s of list) {
       let c = cards.get(s.id); if (!c || c.pane.off) { if (c) { if (c.pane.shown) continue; c.pane.remove(); } let from = null; if (s.x !== undefined) { V.set(s.x, s.h ?? 2.6, -s.y).applyMatrix4(matrix).project(camera); if (V.z < 1 && Math.abs(V.x) < 1.3 && Math.abs(V.y) < 1.3) from = [(V.x + 1) * 0.5 * W, (1 - V.y) * 0.5 * H]; } cards.set(s.id, (c = this.#add(s, from, g))); }

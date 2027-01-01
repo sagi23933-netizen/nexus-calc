@@ -223,7 +223,7 @@ export class Road {
     const n = this.cols, R = this.mesh.geometry.attributes.aRow, O = this.mesh.geometry.attributes.aOpen, { rL, rO, rM, rS, rU, gR, gL, kR, kL, hR, hL } = this;
     // The carriageway lies above the side streets that run into it, and its verge dips below them where they join.
     this.#fill(this.mesh, (i) => { pt(0, -hL[i], gL[i] > 0.3 ? -0.06 : 0, 0, 1); pt(1, -kL[i] - 0.02, gL[i] > 0.3 ? -0.06 : 0, 0, 1); for (let j = 2; j < n - 2; j++) pt(j, lerp(-kL[i], kR[i], (j - 2) / (n - 5)), 0, 0, 1); pt(n - 2, kR[i] + 0.02, gR[i] > 0.3 ? -0.06 : 0, 0, 1); pt(n - 1, hR[i], gR[i] > 0.3 ? -0.06 : 0, 0, 1); });
-    for (let i = 0, k = 0; i < COUNT; i++) for (let j = 0; j < n; j++, k++) { R.setXYZW(k, rL[i], rO[i], rM[i], rS[i]); O.setXYZ(k, rU[i], gR[i], gL[i]); } R.needsUpdate = O.needsUpdate = true;
+    const r = R.array, o = O.array; for (let i = 0, k = 0; i < COUNT; i++) for (let j = 0; j < n; j++, k++) { r[k * 4] = rL[i]; r[k * 4 + 1] = rO[i]; r[k * 4 + 2] = rM[i]; r[k * 4 + 3] = rS[i]; o[k * 3] = rU[i]; o[k * 3 + 1] = gR[i]; o[k * 3 + 2] = gL[i]; } R.needsUpdate = O.needsUpdate = true;
     // Steel W-beam beside the shoulder on open roads; sinks away in town and at every side road.
     const W = [[0.02, 0.42], [-0.06, 0.48], [-0.06, 0.54], [0.02, 0.6], [-0.06, 0.66], [-0.06, 0.72], [0.02, 0.78]]; let right = false, leftRail = false, tall = false, town = false;
     for (let i = 0; i < COUNT; i++) { right ||= rU[i] < 0.25; leftRail ||= rU[i] < 0.25 && rM[i] > 0.5; tall ||= rM[i] > 0.5; town ||= rU[i] > 0.1; }

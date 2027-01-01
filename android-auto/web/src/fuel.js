@@ -72,13 +72,13 @@ export class Fuel {
   /** The light of the roof on the ground around it. */
   get pool() { return (this.light ??= new THREE.ShaderMaterial({ uniforms: { uDark: this.u.uDark }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3, vertexShader: 'varying vec2 v; void main(){ v=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; uniform float uDark; void main(){ vec2 d=max(abs(v)-vec2(.38),0.)/.62; float a=pow(max(0.,1.-length(d)),2.4); gl_FragColor=vec4(vec3(.95,.97,1.)*a*uDark*.05,1.); }' })); }
   /** What one company's stations share: its pictures, its pump, its tall sign. */
-  #look(name) {
-    const b = brandOf(name); let l = this.looks.get(b.key); if (l) return l; const t = new THREE.CanvasTexture(sheet(b)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.aniso;
-    l = { b, one: pump(b), totem: totem(b), sign: this.night(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, alphaTest: 0.5, roughness: 0.4 }), { key: 'fuelsign', e: '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=uDark*.6+.05;' }) }; this.looks.set(b.key, l); return l;
+  *#look(name) {
+    const b = brandOf(name); let l = this.looks.get(b.key); if (l) return l; const t = new THREE.CanvasTexture(yield* sheet(b)); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.aniso;
+    yield; const one = pump(b); yield; const tall = totem(b); yield; l = { b, one, totem: tall, sign: this.night(new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, alphaTest: 0.5, roughness: 0.4 }), { key: 'fuelsign', e: '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=uDark*.6+.05;' }) }; this.looks.set(b.key, l); return l;
   }
   /** s: { name, x, y, poly (metres, or null), road: { x, y, h } or null, free: may something stand at a spot of the map? }. Yields while it builds; returns a group for the map. */
   *build(s) {
-    const { b, one, totem: tall, sign } = this.#look(s.name), g = new THREE.Group(), k = new Kit(); yield; const o = s.poly ? boxOf(s.poly) : null, at = o ?? s, ux = o?.ux ?? 1, uy = o?.uy ?? 0, loc = ([x, y]) => [(x - at.x) * ux + (y - at.y) * uy, (x - at.x) * uy - (y - at.y) * ux]; // map metres to the station's own x and z
+    const { b, one, totem: tall, sign } = yield* this.#look(s.name), g = new THREE.Group(), k = new Kit(); yield; const o = s.poly ? boxOf(s.poly) : null, at = o ?? s, ux = o?.ux ?? 1, uy = o?.uy ?? 0, loc = ([x, y]) => [(x - at.x) * ux + (y - at.y) * uy, (x - at.x) * uy - (y - at.y) * ux]; // map metres to the station's own x and z
     g.position.set(at.x, 0, -at.y); g.rotation.y = Math.atan2(uy, ux); const road = s.road && { p: loc([s.road.x, s.road.y]), h: s.road.h }, along = road ? [Math.sin(road.h) * ux + Math.cos(road.h) * uy, Math.sin(road.h) * uy - Math.cos(road.h) * ux] : [1, 0];
     if (o) {
       const own = o.fill > 0.86 ? [[-o.a, o.b], [o.a, o.b], [o.a, -o.b], [-o.a, -o.b]] : tidy(s.poly).map(loc), shape = new THREE.Shape(own.map(([x, z]) => new THREE.Vector2(x, -z))), flat = (y, up) => { const q = new THREE.ShapeGeometry(shape); q.rotateX(-Math.PI / 2); if (!up) { const I = q.index; for (let i = 0; i < I.count; i += 3) { const a = I.getX(i); I.setX(i, I.getX(i + 1)); I.setX(i + 1, a); } q.computeVertexNormals(); } return q.translate(0, y, 0); };

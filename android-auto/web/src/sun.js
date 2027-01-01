@@ -32,8 +32,11 @@ export function moonPosition(ms, lat, lon) {
 const fmt = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit', weekday: 'short', month: 'numeric', hourCycle: 'h23',
 });
+let minute = null, known = null;
+/** The wall clock in Israel. Nothing in it changes within a minute, so the answer is kept that long. */
 export function israelTime(ms) {
+  const m = Math.floor(ms / 60000); if (m === minute) return known; minute = m;
   const p = Object.fromEntries(fmt.formatToParts(ms).map((x) => [x.type, x.value]));
-  return { text: `${p.hour}:${p.minute}`, hour: +p.hour + +p.minute / 60,
-    day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday), month: +p.month };
+  return (known = { text: `${p.hour}:${p.minute}`, hour: +p.hour + +p.minute / 60,
+    day: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(p.weekday), month: +p.month });
 }
