@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nexus Drive</title>
+</head>
+<body>
+<div id="load"><b>NEXUS DRIVE</b><i></i></div><canvas id="view"></canvas>
+<div id="hud">
+  <div class="tl"><div id="road"></div><div class="line"><span id="tstate"></span><span id="tinfo"></span></div></div>
+  <div class="tr"><div id="clock"></div><div id="wx"></div></div>
+  <div id="sprint"></div>
+  <div class="bl"><div class="sp"><span id="speed">0</span><div><div id="limit" hidden></div><div class="unit">קמ״ש</div></div></div><div class="bar"><i id="reg"></i><i id="pow"></i></div><div id="trip"></div></div>
+</div>
+<form id="demo" hidden onsubmit="return false">
+  <label>מהירות<input type="range" name="speed" min="0" max="140" value="90"></label>
+  <label>עומס<input type="range" name="load" min="0" max="1" step="0.01" value="0.25"></label>
+  <label>שעה<input type="range" name="hour" min="0" max="23.9" step="0.1" value="12"></label>
+  <label>מזג אוויר<select name="code"><option value="0">בהיר</option><option value="2">מעונן חלקית</option><option value="3">מעונן</option><option value="61">גשם</option><option value="95">סופה</option><option value="45">ערפל</option></select></label>
+  <label>דרך<select name="scene"><option value="highway">מהירה</option><option value="city">עירונית</option></select></label>
+  <button type="button" id="cam">מצלמה</button>
+</form>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

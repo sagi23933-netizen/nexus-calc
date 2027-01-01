@@ -1,0 +1,59 @@
+package il.nexus.drive
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.Build
+import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.View
+import android.view.WindowInsets
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+/** Phone side: permissions, optional live-traffic key, number plate and a preview. */
+class MainActivity : Activity() {
+    private lateinit var settings: Settings
+    private lateinit var key: EditText
+    private lateinit var plate: EditText
+    private lateinit var grant: TextView
+    private val wanted get() = CAR_PERMISSIONS + if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
+
+    override fun onCreate(s: Bundle?) {
+        super.onCreate(s); settings = Settings(this)
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(dp(22), dp(28), dp(22), dp(28)) }
+        col.addView(text("Nexus Drive", 30f, Color.WHITE, true)); col.addView(text("הזיקר שלך בתוך העולם האמיתי: מהירות, עומס, מזג אוויר ושעה.", 16f, SOFT))
+        col.addView(button("הדגמה על מסך הטלפון", ACCENT) { preview(true) }); col.addView(button("נסיעה חיה לפי GPS", PANEL) { preview(false) })
+        grant = button("", PANEL) { requestPermissions(wanted.toTypedArray(), 1) }; col.addView(grant)
+        col.addView(text("עומס תנועה חי", 19f, Color.WHITE, true)); col.addView(text("כמות המכוניות נקבעת לפי העומס האמיתי בעזרת מפתח חינמי של TomTom (developer.tomtom.com). בלי מפתח מוצגת הערכה לפי השעה והמהירות שלך.", 15f, SOFT))
+        key = field("מפתח TomTom", settings.tomTomKey, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS); col.addView(key)
+        col.addView(text("מספר הרכב על הלוחית", 19f, Color.WHITE, true)); plate = field("ריק = לוחית ZEEKR 7GT", settings.plate, InputType.TYPE_CLASS_PHONE); col.addView(plate)
+        col.addView(text("להפעלה ברכב", 19f, Color.WHITE, true))
+        col.addView(text("1. בהגדרות Android Auto בטלפון, הקש כמה פעמים על ״גרסה״ עד שנפתחות אפשרויות מפתחים.\n2. בתפריט ⋮ בחר ״הגדרות מפתח״ וסמן ״מקורות לא ידועים״.\n3. חבר את הטלפון לרכב ופתח את Nexus Drive ממסך האפליקציות.", 15f, SOFT))
+        col.addView(button("קרדיטים ורישיונות", PANEL) { android.app.AlertDialog.Builder(this).setTitle("קרדיטים").setMessage(assets.open("web/credits.txt").bufferedReader().readText()).setPositiveButton("סגור", null).show() })
+        val scroll = ScrollView(this).apply { addView(col) }
+        if (Build.VERSION.SDK_INT >= 30) scroll.setOnApplyWindowInsetsListener { v, i -> val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime()); v.setPadding(b.left, b.top, b.right, b.bottom); i }
+        setContentView(scroll)
+    }
+    override fun onResume() { super.onResume(); refresh() }
+    override fun onPause() { save(); super.onPause() }
+    override fun onRequestPermissionsResult(c: Int, p: Array<out String>, r: IntArray) { super.onRequestPermissionsResult(c, p, r); refresh() }
+
+    private fun refresh() { val ok = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; grant.text = if (ok) "הרשאת מיקום פעילה ✓" else "אשר מיקום ונתוני רכב" }
+    private fun save() { settings.tomTomKey = key.text.toString(); settings.plate = plate.text.toString() }
+    private fun preview(demo: Boolean) { save(); startActivity(Intent(this, PreviewActivity::class.java).putExtra("demo", demo)) }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun round(c: Int) = GradientDrawable().apply { setColor(c); cornerRadius = dp(12).toFloat() }
+    private fun params(top: Int) = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(top) }
+    private fun text(t: String, size: Float, color: Int, bold: Boolean = false) = TextView(this).apply { text = t; textSize = size; setTextColor(color); setLineSpacing(0f, 1.15f); if (bold) setTypeface(typeface, android.graphics.Typeface.BOLD); layoutParams = params(if (bold) 24 else 8) }
+    private fun button(t: String, bg: Int, run: () -> Unit) = TextView(this).apply { text = t; textSize = 17f; setTextColor(if (bg == ACCENT) Color.BLACK else Color.WHITE); gravity = Gravity.CENTER; minHeight = dp(54); background = round(bg); isClickable = true; isFocusable = true; layoutParams = params(14); setOnClickListener { run() } }
+    private fun field(hintText: String, value: String, type: Int) = EditText(this).apply { hint = hintText; setText(value); inputType = type; textSize = 17f; setTextColor(Color.WHITE); setHintTextColor(SOFT); background = round(PANEL); setPadding(dp(16), dp(14), dp(16), dp(14)); layoutParams = params(12) }
+    private companion object { val SOFT = Color.parseColor("#A9B2BD"); val PANEL = Color.parseColor("#1B2129"); val ACCENT = Color.parseColor("#FF6A3D") }
+}

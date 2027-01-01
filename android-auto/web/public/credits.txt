@@ -1,0 +1,25 @@
+Nexus Drive אינה קשורה לחברת Zeekr ואינה מאושרת על ידה. הסמלים שייכים לבעליהם.
+הזיקר 7GT נבנה מחדש לפי תמונות, ואינו קובץ יצרן.
+
+נתונים
+מזג אוויר: Open-Meteo.com (CC BY 4.0)
+כבישים: OpenStreetMap contributors (ODbL)
+עומס: TomTom (כשמוזן מפתח)
+
+מודלים תלת־ממדיים, CC BY 4.0, הותאמו לאפליקציה
+2015 Hyundai Tucson: razor24
+Generic sedan 2010, Modern Hatchback, Generic SUV, Light Box Truck: DanielZhabotinsky
+Lowpoly Generic SUV: mk2design
+Mazda 3 Sedan: Bandit.545
+Generic Town Bus: own.guest
+Mercedes Benz Sprinter 2006: Max-5532
+Palm Trees, Cypress tree: ElectroNick
+Date Palm, Pine Tree: evolveduk
+Realistic Tree Vol.1, Vol.2: aliyeredon
+Real Bush: marblesstudio
+Bush: yaKashif
+Buildings: aitortilla01
+https://creativecommons.org/licenses/by/4.0/
+
+טקסטורות ושמיים, CC0: Poly Haven, ambientCG
+תוכנה: three.js, meshoptimizer (MIT), Heebo (OFL)

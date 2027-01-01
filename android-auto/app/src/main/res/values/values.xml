@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nexus Drive</string>
+    <color name="ic_bg">#0B0E12</color>
+    <style name="Theme.Nexus" parent="android:Theme.Material.NoActionBar"><item name="android:windowBackground">#0B0E12</item><item name="android:colorAccent">#FF6A3D</item><item name="android:statusBarColor">#0B0E12</item><item name="android:navigationBarColor">#0B0E12</item></style>
+    <style name="Theme.Nexus.Full" parent="Theme.Nexus"><item name="android:windowFullscreen">true</item></style>
+</resources>
