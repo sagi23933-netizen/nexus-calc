@@ -8,11 +8,11 @@ val keys = Properties().apply { rootProject.file("keystore.properties").takeIf {
 android {
     namespace = "il.zeekrself"
     compileSdk = 36
-    defaultConfig { applicationId = "il.zeekrself"; minSdk = 26; targetSdk = 36; versionCode = 2; versionName = "1.1" }
+    defaultConfig { applicationId = "il.zeekrself"; minSdk = 26; targetSdk = 36; versionCode = 3; versionName = "1.2" }
     // drive: on the navigation surface while driving; Android Auto accepts it only from Google Play.
     // parked: an ordinary game screen for Android 15+, shown by Android Auto only while the car stands still.
     flavorDimensions += "mode"
-    productFlavors { create("drive") { dimension = "mode" }; create("parked") { dimension = "mode"; applicationIdSuffix = ".parked" } }
+    productFlavors { create("drive") { dimension = "mode" }; create("parked") { dimension = "mode"; applicationIdSuffix = ".parked"; minSdk = 35 } }
     signingConfigs { if (!keys.isEmpty) create("release") { storeFile = rootProject.file(keys.getProperty("storeFile")); storePassword = keys.getProperty("storePassword"); keyAlias = keys.getProperty("keyAlias"); keyPassword = keys.getProperty("keyPassword") } }
     buildTypes { release { isMinifyEnabled = false; signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug") } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

@@ -14,8 +14,10 @@
         <service android:name="androidx.car.app.CarAppMetadataHolderService" tools:node="remove" tools:ignore="Instantiatable" />
         <activity android:name="androidx.car.app.CarAppPermissionActivity" tools:node="remove" />
         <receiver android:name="androidx.car.app.notification.CarAppNotificationBroadcastReceiver" tools:node="remove" />
-        <activity android:name=".ParkActivity" android:exported="true" android:resizeableActivity="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|touchscreen|uiMode" android:theme="@style/Theme.Self.Full">
-            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.CAR_LAUNCHER" /></intent-filter>
+        <activity android:name=".MainActivity" android:exported="false" tools:node="replace" />
+        <activity android:name=".ParkActivity" android:exported="true" android:launchMode="singleTop" android:resizeableActivity="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|touchscreen|uiMode" android:theme="@style/Theme.Self.Full">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /><category android:name="android.intent.category.DEFAULT" /><category android:name="android.intent.category.CAR_LAUNCHER" /></intent-filter>
+            <layout android:defaultWidth="800dp" android:defaultHeight="480dp" android:gravity="fill" android:minWidth="1dp" android:minHeight="1dp" />
         </activity>
     </application>
 </manifest>
