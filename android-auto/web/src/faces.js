@@ -4,15 +4,18 @@ const text = (c, t, px, y, ink) => { c.fillStyle = ink; c.font = `800 ${px}px "H
 const dot = (c, x, y, r, fill) => { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); };
 export const LIMITS = [20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120];
 export const FACES = {
-  stop(c) { poly(c, 8, 126, Math.PI / 8, '#fff'); poly(c, 8, 114, Math.PI / 8, '#c4161c'); c.fillStyle = '#fff'; c.beginPath(); c.roundRect(100, 92, 40, 78, 14); c.roundRect(82, 104, 14, 60, 7); c.roundRect(144, 66, 12, 70, 6); c.roundRect(128, 52, 12, 70, 6); c.roundRect(112, 50, 12, 70, 6); c.roundRect(97, 62, 12, 66, 6); c.fill(); },
-  give_way(c) { poly(c, 3, 126, Math.PI / 2, '#c4161c'); poly(c, 3, 78, Math.PI / 2, '#fff'); },
-  crossing(c) { c.fillStyle = '#1459b3'; c.beginPath(); c.roundRect(8, 8, 240, 240, 22); c.fill(); poly(c, 3, 108, -Math.PI / 2, '#fff'); dot(c, 128, 84, 11, '#111'); c.lineWidth = 12; c.strokeStyle = '#111'; c.lineCap = 'round'; c.beginPath(); c.moveTo(128, 100); c.lineTo(126, 132); c.lineTo(108, 164); c.moveTo(126, 132); c.lineTo(146, 164); c.moveTo(108, 122); c.lineTo(128, 106); c.lineTo(148, 122); c.stroke(); },
+  stop(c) { poly(c, 8, 127, Math.PI / 8, '#fff'); poly(c, 8, 123, Math.PI / 8, '#c8161d'); poly(c, 8, 113, Math.PI / 8, '#fff'); poly(c, 8, 106, Math.PI / 8, '#c8161d'); c.fillStyle = '#fff'; c.beginPath(); for (const [x, y, w, h] of [[95, 66, 14, 76], [112, 52, 14, 84], [129, 48, 14, 84], [146, 58, 14, 80]]) c.roundRect(x, y, w, h, 7); c.roundRect(95, 112, 65, 66, [6, 6, 22, 26]); c.fill(); c.lineWidth = 15; c.strokeStyle = '#fff'; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(103, 164); c.lineTo(80, 136); c.lineTo(75, 116); c.stroke(); },
+  give_way(c) { poly(c, 3, 126, Math.PI / 2, '#c8161d'); poly(c, 3, 78, Math.PI / 2, '#fff'); },
+  crossing(c) {
+    c.fillStyle = '#1d3f9f'; c.beginPath(); c.roundRect(4, 4, 248, 248, 16); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 6; c.beginPath(); c.roundRect(13, 13, 230, 230, 10); c.stroke(); c.fillStyle = '#fff'; c.beginPath(); c.moveTo(128, 30); c.lineTo(229, 222); c.lineTo(27, 222); c.closePath(); c.fill();
+    c.fillStyle = '#111'; for (let i = 0; i < 5; i++) { c.beginPath(); c.moveTo(62 + i * 30, 196); c.lineTo(76 + i * 30, 196); c.lineTo(72 + i * 34, 214); c.lineTo(54 + i * 34, 214); c.closePath(); c.fill(); } dot(c, 130, 84, 10, '#111'); c.strokeStyle = '#111'; c.lineCap = c.lineJoin = 'round';
+    c.lineWidth = 17; c.beginPath(); c.moveTo(129, 106); c.lineTo(128, 134); c.stroke(); c.lineWidth = 10; c.beginPath(); c.moveTo(127, 138); c.lineTo(114, 162); c.lineTo(104, 188); c.moveTo(129, 138); c.lineTo(143, 160); c.lineTo(150, 188); c.moveTo(124, 104); c.lineTo(108, 124); c.lineTo(104, 138); c.moveTo(134, 104); c.lineTo(147, 124); c.lineTo(158, 130); c.stroke();
+  },
   /** The state of the lamps is not known, so none of them is lit more than the others. */
   traffic_signals(c) { c.fillStyle = '#15181c'; c.beginPath(); c.roundRect(72, 6, 112, 244, 34); c.fill(); dot(c, 128, 54, 29, '#e0453c'); dot(c, 128, 128, 29, '#eeb02c'); dot(c, 128, 202, 29, '#36b06b'); },
-  speed_camera(c) { c.fillStyle = '#f2b21b'; c.beginPath(); c.roundRect(8, 8, 240, 240, 40); c.fill(); c.fillStyle = '#15181c'; c.beginPath(); c.roundRect(50, 78, 156, 112, 20); c.roundRect(84, 58, 52, 34, 10); c.fill(); dot(c, 128, 134, 40, '#f2b21b'); dot(c, 128, 134, 25, '#15181c'); },
-  danger(c) { poly(c, 3, 128, -Math.PI / 2, '#c4161c'); c.save(); c.translate(0, 4); poly(c, 3, 84, -Math.PI / 2, '#fff'); c.restore(); text(c, '!', 96, 138, '#111'); },
-  closed(c) { dot(c, 128, 128, 124, '#c4161c'); c.fillStyle = '#fff'; c.beginPath(); c.roundRect(48, 104, 160, 48, 8); c.fill(); },
-  ...Object.fromEntries(LIMITS.map((v) => [`limit${v}`, (c) => { dot(c, 128, 128, 124, '#c4161c'); dot(c, 128, 128, 96, '#fff'); text(c, String(v), v > 99 ? 96 : 124, 136, '#111'); }])),
+  /** Symbol S-13 of the official table: a camera on white. */
+  speed_camera(c) { c.fillStyle = '#fff'; c.beginPath(); c.roundRect(4, 4, 248, 248, 30); c.fill(); c.strokeStyle = '#15171a'; c.lineWidth = 8; c.beginPath(); c.roundRect(14, 14, 228, 228, 24); c.stroke(); c.fillStyle = '#15171a'; c.beginPath(); c.roundRect(122, 74, 96, 108, 14); c.roundRect(104, 88, 11, 80, 3); c.roundRect(87, 92, 11, 72, 3); c.roundRect(70, 96, 11, 64, 3); c.roundRect(38, 108, 26, 40, 5); c.roundRect(142, 58, 40, 20, 5); c.fill(); },
+  danger(c) { poly(c, 3, 128, -Math.PI / 2, '#c8161d'); c.save(); c.translate(0, 4); poly(c, 3, 84, -Math.PI / 2, '#fff'); c.restore(); text(c, '!', 96, 138, '#111'); },
+  closed(c) { dot(c, 128, 128, 124, '#c8161d'); c.fillStyle = '#fff'; c.beginPath(); c.roundRect(48, 104, 160, 48, 8); c.fill(); },
+  ...Object.fromEntries(LIMITS.map((v) => [`limit${v}`, (c) => { dot(c, 128, 128, 124, '#c8161d'); dot(c, 128, 128, 96, '#fff'); text(c, String(v), v > 99 ? 96 : 124, 136, '#111'); }])),
 }; FACES.crossing_sign = FACES.crossing;
-/** A street's name plate, with an arrow to the side it lies on. */
-export function street(c, side) { c.fillStyle = '#123f9e'; c.beginPath(); c.roundRect(8, 8, 240, 240, 56); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 26; c.lineCap = c.lineJoin = 'round'; const d = side < 0 ? -1 : 1; c.beginPath(); c.moveTo(128 - d * 46, 194); c.lineTo(128 - d * 46, 132); c.quadraticCurveTo(128 - d * 46, 104, 128 - d * 18, 104); c.lineTo(128 + d * 58, 104); c.moveTo(128 + d * 24, 66); c.lineTo(128 + d * 62, 104); c.lineTo(128 + d * 24, 142); c.stroke(); }

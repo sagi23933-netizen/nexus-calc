@@ -109,7 +109,7 @@ export class Drive {
     const m = move(v.next), id = `${v.next.code}${v.next.at}${v.then?.at ?? ''}`, { turn } = this.p, words = () => {
       const v = nav.view; if (!v) return; const m = move(v.next); $('tIcon').innerHTML = svg(m); $('tThen').hidden = !v.then; if (v.then) $('tThenIcon').innerHTML = svg(move(v.then)); this.#turn(v, m);
     }; if (id !== this.last) { const first = !this.last; this.last = id; if (first) words(); else turn.flip(words); } else if (!turn.turning) this.#turn(v, m);
-    put($('eTime'), israelTime(v.eta).text); put($('eLeft'), `${mins(v.time)} · ${km(v.left)}`); const d = $('eDelay'); put(d, v.jam ? `${v.jam.kind === 'ROAD_WORK' ? 'עבודות' : v.jam.kind === 'ROAD_CLOSURE' ? 'כביש חסום' : 'פקק'} ${v.jam.dist > 100 ? `בעוד ${km(v.jam.dist)}` : 'כאן'}, ${mins(v.jam.delay)}` : 'הדרך פנויה'); d.className = v.jam ? (v.jam.delay > 300 ? 'bad' : 'wait') : 'ok';
+    put($('eTime'), israelTime(v.eta).text); put($('eLeft'), `${mins(v.time)} · ${km(v.left)}`); const d = $('eDelay'); put(d, v.jam ? `${v.jam.kind === 'ROAD_WORK' ? 'עבודות' : v.jam.kind === 'ROAD_CLOSURE' ? 'כביש חסום' : 'פקק'} ${v.jam.dist > 100 ? `בעוד ${km(v.jam.dist)}, ` : ''}${mins(v.jam.delay)}` : 'הדרך פנויה'); d.className = v.jam ? (v.jam.delay > 300 ? 'bad' : 'wait') : 'ok';
     if (!$('steps').hidden && performance.now() - (this.st ?? 0) > 2000) { this.st = performance.now(); this.steps(); }
   }
 }

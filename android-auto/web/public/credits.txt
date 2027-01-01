@@ -25,4 +25,4 @@ Bush: yaKashif
 https://creativecommons.org/licenses/by/4.0/
 
 טקסטורות ושמיים, CC0: Poly Haven, ambientCG
-תוכנה: three.js, meshoptimizer (MIT), Heebo (OFL)
+תוכנה: three.js, meshoptimizer (MIT), Heebo, Arimo, Noto Sans Arabic (OFL)

@@ -23,3 +23,5 @@ export function curve(pts) {
 
 /** How fast a wheel is drawn turning. Up to a brisk walk it is the true rate; above it a screen's frames would make the spokes seem to stand still or run backwards, so the picture stays just behind and the blur tells the speed. rad/s. */
 export const seenSpin = (w) => (w < 9 ? w : 9 + 9 * (1 - Math.exp(-(w - 9) / 45)));
+/** A distance as the screen writes it. */
+export const metres = (d) => (d < 950 ? `${Math.max(1, Math.round(d / 10)) * 10} מ׳` : `${(d / 1000).toFixed(1)} ק״מ`);

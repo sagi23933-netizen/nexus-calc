@@ -35,8 +35,8 @@ function foliage(map, u, sway, extra = {}, near = true) {
 }
 /** Night windows: each one is on or off for itself. */
 export function litWindows(m, u, cells, own = false) {
-  m.onBeforeCompile = (sh) => { sh.uniforms.uDark = u.uDark; sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying float vWho; ${own ? 'attribute float aWho;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvWho=${own ? 'aWho' : 'fract(sin(dot(instanceColor.rgb,vec3(91.7,37.3,57.9)))*439.1)'};`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWho; uniform float uDark;').replace('#include <emissivemap_fragment>', `vec2 wid=floor(vMapUv*${cells.toFixed(1)}+vec2(.5,.5)); float wr=fract(sin(dot(wid,vec2(41.3,289.1))+vWho*71.)*45758.5);
+  m.onBeforeCompile = (sh) => { sh.uniforms.uDark = u.uDark; sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nflat varying float vWho; ${own ? 'attribute float aWho;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvWho=${own ? 'aWho' : 'fract(sin(dot(instanceColor.rgb,vec3(91.7,37.3,57.9)))*439.1)'};`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nflat varying float vWho; uniform float uDark;').replace('#include <emissivemap_fragment>', `vec2 wid=floor(vMapUv*${cells.toFixed(1)}+vec2(.5,.5)); float wr=fract(sin(dot(wid,vec2(41.3,289.1))+vWho*71.)*45758.5);
       totalEmissiveRadiance*=texture2D(emissiveMap,vEmissiveMapUv).rgb*step(.56,wr)*(.35+.65*fract(wr*17.))*uDark;`);
     // Window panes are glass: they mirror the sky, each hung a hair askew.
     if (own) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>

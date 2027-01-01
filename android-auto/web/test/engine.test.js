@@ -80,9 +80,14 @@ test('the menu says why live traffic is missing, and a new key is tried at once'
   try { const t = Date.now(); f.tick(t); await wait(); assert.deepEqual(line(2).slice(1), ['bad', reason(403)]); assert.equal(line(1)[1], 'bad'); f.tick(t + 100); await wait(); assert.equal(asked, 1); code = 0; f.retry('flow'); f.tick(t + 200); await wait(); f.tick(t + 300); assert.equal(asked, 2); assert.equal(line(2)[1], 'ok'); assert.match(line(2)[2], /40/);
     w.key = ''; assert.equal(line(2)[1], 'bad'); w.pos = null; assert.equal(line(0)[1], 'wait'); w.perm = false; assert.equal(line(0)[1], 'bad'); } finally { globalThis.fetch = real; }
 });
-test('quality drops within seconds on a slow screen, recovers on a fast one, and obeys a fixed choice', () => {
+test('quality: an even 30 before a softer picture, full recovery on a fast screen, and a fixed choice is obeyed', () => {
   const run = (q, fps, sec) => { for (let t = 0; t < sec; t += 1 / fps) q.measure(1 / fps); }; let n = 0; const q = new Quality(2, null, () => n++);
-  run(q, 10, 4); assert.equal(q.level, 4); run(q, 10, 6); assert.equal(q.level, LEVELS.length - 1); assert.ok(n >= 2);
+  run(q, 10, 4); assert.ok(q.level >= 3); run(q, 10, 12); assert.equal(q.level, LEVELS.length - 1); assert.ok(n >= 2);
   const up = new Quality(3, null, () => {}); run(up, 60, 40); assert.equal(up.level, 0); const fixed = new Quality(2, 1, () => {}); run(fixed, 8, 20); assert.equal(fixed.level, 1);
-  const half = new Quality(3, null, () => {}); run(half, 35, 5); assert.equal(half.half, true); assert.equal(half.skip(1000), false); assert.equal(half.skip(1016), true); assert.equal(half.skip(1033), false); run(half, 30, 40); assert.equal(half.level, 3);
+  const half = new Quality(2, null, () => {}); run(half, 35, 5); assert.equal(half.half, true); assert.equal(half.level, 2); assert.equal(half.skip(1000), false); assert.equal(half.skip(1016), true); assert.equal(half.skip(1033), false); run(half, 30, 40); assert.equal(half.level, 2);
+  assert.ok(LEVELS[2].h >= 1080); assert.ok(LEVELS.slice(0, 5).every((l) => l.hero === 0), 'the car itself keeps every detail');
+});
+test('without fixes, as in a tunnel, the car stays on its road', () => {
+  const P = { lat: 32.1, lon: 34.8 }, t = new Track(), w = { pos: { ...P, heading: 0 }, show: 20, yaw: 0 }; t.update(w, 0.05); const R = 300, at = () => { const [x, y] = project(t.here.lat, t.here.lon, P); return { x, y, a: Math.atan2(y, R - x) }; }; // a bend to the right, 300 m wide
+  const road = () => { const { x, y, a } = at(); return { heading: (a * 180) / Math.PI, off: R - Math.hypot(R - x, y) }; }; let worst = 0; for (let i = 0; i < 400; i++) { t.update(w, 0.05, road); const { x, y } = at(); worst = Math.max(worst, Math.abs(Math.hypot(R - x, y) - R)); } assert.ok(worst < 9, `strayed ${worst.toFixed(1)} m`); assert.ok(at().a > 1, 'and it did go round the bend');
 });

@@ -40,7 +40,7 @@ function* read(buf, z, x, y) {
   yield* each('building', (p, q) => { if (p.hide_3d) return; const h = p.render_height ?? 6; for (const [g] of classifyRings(q.loadGeometry())) if (g.length > 3) out.buildings.push({ h, h0: p.render_min_height ?? 0, g }); });
   yield* each('water', (p, q) => { if (p.brunnel !== 'tunnel') out.water.push(...q.loadGeometry()); }); yield* each('waterway', (p, q) => { if (p.brunnel !== 'tunnel') out.rivers.push(...q.loadGeometry()); });
   yield* each('landcover', (p, q) => { if (/wood|grass|farmland/.test(p.class)) out.green.push(...q.loadGeometry()); }); yield* each('park', (p, q) => { if (q.type === 3) out.green.push(...q.loadGeometry()); });
-  yield* each('transportation_name', (p, q) => { const t = name(p); if (!t && !p.ref) return; const rank = RANK[p.class] ?? 6; for (const g of q.loadGeometry()) if (g.length > 1) out.names.push({ t, ref: p.ref ?? '', rank, g }); });
+  yield* each('transportation_name', (p, q) => { const t = name(p); if (!t && !p.ref) return; const rank = RANK[p.class] ?? 6; for (const g of q.loadGeometry()) if (g.length > 1) out.names.push({ t, ar: p['name:ar'] ?? '', en: p['name:en'] ?? '', ref: p.ref ?? '', rank, g }); });
   yield* each('place', (p, q) => { const t = name(p); if (t) out.places.push({ t, rank: { city: 0, town: 1, village: 2, suburb: 3, neighbourhood: 4 }[p.class] ?? 5, p: q.loadGeometry()[0][0] }); });
   return out;
 }

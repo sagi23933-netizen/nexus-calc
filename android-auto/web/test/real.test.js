@@ -4,6 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { itm } from '../src/itm.js';
 import { plain, suggest, towns, unpack } from '../src/gov.js';
 import { wording } from '../src/gantry.js';
+import { INK, lines, pieces, plan, shieldInk } from '../src/board.js';
+import { Names } from '../src/names.js';
 import { parsePoints } from '../src/geo.js';
 import { Relief, heights } from '../src/relief.js';
 import { Work, finish } from '../src/work.js';
@@ -21,9 +23,17 @@ test('official streets are found while typing, nearest town first, house number 
   const t = finish(towns(await file('streets.txt'))); assert.ok(t.length > 1200); const near = ['תל אביב–יפו', 'רמת גן'], first = (s, n = near) => { const q = suggest(t, s, n)[0]; return q && [q.name, q.addr].filter(Boolean).join(', '); };
   assert.equal(first('הרצ'), 'הרצל, תל אביב-יפו'); assert.equal(first('הרצל 12 חיפה'), 'הרצל 12, חיפה'); assert.equal(first('דיזנגוף 99, תל אביב-יפו'), 'דיזנגוף 99, תל אביב-יפו'); assert.equal(first('חיפה'), 'חיפה'); assert.deepEqual(suggest(t, '5'), []); assert.deepEqual(suggest(t, 'קקקקק'), []); assert.equal(plain('תל־אביב – יפו'), 'תל אביב יפו');
 });
-test('direction signs say what the map says, or nothing', () => {
-  assert.deepEqual(wording({ destination: 'תל אביב-יפו;ירושלים', 'destination:ref': '1;4', 'destination:symbol': 'airport' }), { to: ['תל אביב-יפו', 'ירושלים'], ref: ['1', '4'], en: [], air: true, med: false, name: '' });
-  assert.deepEqual(wording({ 'destination:he': 'חיפה', destination: 'Haifa', 'destination:en': 'Haifa' }).to, ['חיפה']); assert.equal(wording({ highway: 'motorway_link' }), null);
+const known = async () => { const n = new Names(); n.read(await file('names.txt')); return n; }, flat = (s, l) => s.length * (l === 'ar' ? 0.6 : 0.95);
+test('direction signs say what the map says, in three languages where the map knows them, or nothing', async () => {
+  const n = await known(), w = wording({ destination: 'ירושלים;מקום לא מוכר', 'destination:ref': '1;4', 'destination:symbol': 'airport' }, n);
+  assert.deepEqual(w, { to: [{ he: 'ירושלים', ar: 'القدس', en: 'Jerusalem' }, { he: 'מקום לא מוכר', ar: '', en: '' }], ref: ['1', '4'], air: true, med: false }); assert.equal(wording({ highway: 'motorway_link' }, n), null); assert.equal(wording({ 'destination:he': 'חיפה', destination: 'Haifa' }, n).to[0].en, 'Haifa');
+  n.learn({ destination: 'איילון צפון', 'destination:lang:ar': 'أيالون شمال', 'destination:lang:en': 'Ayalon North' }); assert.equal(n.find('איילון צפון').en, 'Ayalon North'); assert.equal(n.find('חיפה (מרכז)').en, 'Haifa (Center)');
+});
+test('signs keep the measures of the official manual', async () => {
+  const n = await known(), to = ['חיפה', 'נתניה'].map((q) => n.find(q)); assert.deepEqual(lines(to).map((l) => l[1]), ['he', 'he', 'ar', 'ar', 'en', 'en']); assert.deepEqual(lines(to).slice(2, 4).map((l) => l[0]), [to[1].ar, to[0].ar], 'the nearest line to the Hebrew names comes first');
+  const exit = plan({ kind: 'exit', to: [to[0]], ref: ['2'], side: 1, blue: true }, flat), two = plan({ kind: 'exit', to, ref: ['2', '20'], side: 1 }, flat); assert.ok(exit.t >= 0.8 + 2 + 3 + 2 * 0.8 && exit.w > 8 && exit.w < 20); assert.ok(two.t > exit.t); assert.equal(exit.fill, INK.blue); assert.equal(two.fill, INK.green);
+  const over = plan({ kind: 'ahead', to, ref: ['2'], lanes: 4, pitch: 9 }, flat); assert.ok(over.w >= 3 * 9 + 2, 'an arrow over the middle of every lane'); assert.deepEqual(['2', '90', '431', '5504', '20'].map((r) => shieldInk(r, new Set(['20']))), [INK.red, INK.red, INK.green, INK.black, INK.blue]);
+  assert.deepEqual(pieces('כביש 90').map((p) => p.ltr ?? p.ch).join('|'), 'כ|ב|י|ש| |90');
 });
 test('road signs are read from their name or Israeli number', () => {
   const kinds = (...l) => parsePoints({ elements: l.map((tags) => ({ type: 'node', lat: 32, lon: 34, tags })) }).map((p) => p.kind);

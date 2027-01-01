@@ -1,31 +1,39 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { through } from './scenery.js';
+import { draw, plan } from './board.js';
+import { list } from './names.js';
 
-const W = 4.8, H = 2.5, PX = 640, PY = 333, MAX = 4, list = (s) => String(s ?? '').split(';').map((q) => q.trim()).filter(Boolean);
+const MAX = 4, CLEAR = 5.5, PX = 26; // signs in view, free height under a sign in metres, pixels to a letter's height
 /** What is written on a direction sign, from the map's destination tags. Null when nothing is known: a sign is never made up. */
-export function wording(t, name = '') { const to = list(t['destination:he'] ?? t['destination:lang:he'] ?? t.destination).slice(0, 3), ref = list(t['destination:ref']).slice(0, 3), sym = list(t['destination:symbol']), en = list(t['destination:en'] ?? t['destination:lang:en']).slice(0, 2); return to.length || ref.length ? { to, ref, en, air: sym.includes('airport'), med: sym.includes('hospital'), name } : null; }
+export function wording(t, names) { const to = list(t['destination:he'] ?? t['destination:lang:he'] ?? t.destination).slice(0, 3), ref = list(t['destination:ref']).slice(0, 2), sym = list(t['destination:symbol']); return to.length || ref.length ? { to: to.map((he) => names?.find(he) ?? { he, ar: '', en: '' }), ref, air: sym.includes('airport'), med: sym.includes('hospital') } : null; }
 
-/** Direction signs over the road before an exit: towns and road numbers exactly as the map has them. */
+/** A lattice beam of steel tube, L metres long from x = 0, one metre deep. */
+function truss(L) {
+  const P = [], bar = (ax, ay, az, bx, by, bz, r) => { const a = new THREE.Vector3(ax, ay, az), b = new THREE.Vector3(bx, by, bz), d = b.clone().sub(a), g = new THREE.CylinderGeometry(r, r, d.length(), 7); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate((ax + bx) / 2, (ay + by) / 2, (az + bz) / 2); P.push(g); };
+  const n = Math.max(1, Math.round(L / 1.3)), s = L / n; for (const y of [-0.5, 0.5]) for (const z of [-0.45, 0.45]) bar(0, y, z, L, y, z, 0.065); for (let i = 0; i <= n; i++) { const x = i * s; for (const z of [-0.45, 0.45]) { bar(x, -0.5, z, x, 0.5, z, 0.035); if (i < n) bar(x, i % 2 ? 0.5 : -0.5, z, x + s, i % 2 ? -0.5 : 0.5, z, 0.035); } for (const y of [-0.5, 0.5]) { bar(x, y, -0.45, x, y, 0.45, 0.035); if (i < n) bar(x, y, i % 2 ? 0.45 : -0.45, x + s, y, i % 2 ? -0.45 : 0.45, 0.03); } } return mergeGeometries(P);
+}
+
+/** Direction signs over the road before an exit, on a gantry or on an arm, and the yellow sign where the ramp leaves. */
 export class Gantry {
   constructor(u, aniso) {
-    this.group = new THREE.Group(); const steel = through(new THREE.MeshStandardMaterial({ color: 0x8b9094, metalness: 0.6, roughness: 0.5 }), u); this.sets = Array.from({ length: MAX }, () => {
-      const g = new THREE.Group(), mast = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.17, 8.2, 12).translate(0, 4.1, 0), steel), arm = new THREE.Mesh(new THREE.BoxGeometry(1, 0.22, 0.22).translate(0.5, 0, 0), steel), plates = [0, 1].map(() => { const cv = document.createElement('canvas'); cv.width = PX; cv.height = PY; const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso; const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), through(new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.45, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.07 }), u)), back = new THREE.Mesh(new THREE.BoxGeometry(W * 0.98, H * 0.96, 0.06).translate(0, 0, -0.05), steel); m.add(back); m.castShadow = back.castShadow = true; g.add(m); return { m, cv, tex, key: '' }; });
-      mast.castShadow = arm.castShadow = true; g.add(mast, arm); g.visible = false; this.group.add(g); return { g, mast, arm, plates }; });
+    this.u = u; this.aniso = aniso; this.group = new THREE.Group(); this.steel = through(new THREE.MeshStandardMaterial({ color: 0x9aa0a4, metalness: 0.55, roughness: 0.45 }), u); const post = new THREE.CylinderGeometry(0.19, 0.24, 1, 14).translate(0, 0.5, 0), foot = new THREE.CylinderGeometry(0.42, 0.42, 0.5, 14).translate(0, 0.25, 0);
+    this.sets = Array.from({ length: MAX }, () => { const g = new THREE.Group(), posts = [0, 1].map(() => { const m = new THREE.Mesh(post, this.steel), f = new THREE.Mesh(foot, this.steel); m.castShadow = true; g.add(m, f); return { m, f }; }), beam = new THREE.Mesh(new THREE.BufferGeometry(), this.steel); beam.castShadow = true; g.add(beam); g.visible = false; this.group.add(g); return { g, posts, beam, plates: [this.#plate(g), this.#plate(g)], L: 0 }; });
+    this.gores = Array.from({ length: MAX }, () => { const g = new THREE.Group(), p = this.#plate(g), legs = [-0.5, 0.5].map((x) => { const m = new THREE.Mesh(post, this.steel); m.scale.set(0.28, 3.6, 0.28); m.position.set(x, 0, -0.05); m.castShadow = true; g.add(m); return m; }); g.visible = false; this.group.add(g); return { g, p, legs }; });
   }
-  /** signs: [{ x, y, h, side, at, post, exit, ahead, blue, motorways }] with side +1 for an exit to the right. */
-  show(signs) {
-    this.sets.forEach((s, i) => { const q = signs[i]; s.g.visible = !!q; if (!q) return; s.g.position.set(q.x, 0, -q.y); s.g.rotation.y = -q.h; s.mast.position.x = q.post; const far = q.ahead ? q.through : q.at, tip = far - Math.sign(q.post - far) * (W / 2 - 0.4); s.arm.position.set(Math.min(tip, q.post), 7.9, 0); s.arm.scale.x = Math.abs(q.post - tip);
-      for (const [k, text, x, turn] of [[0, q.exit, q.at, q.side], [1, q.ahead, q.through, 0]]) { const p = s.plates[k]; p.m.visible = !!text; if (!text) continue; p.m.position.set(x, 7.2, 0.18); const key = JSON.stringify([text, turn, q.blue]); if (key === p.key) continue; p.key = key; paint(p.cv, text, turn, q.blue, q.motorways); p.tex.needsUpdate = true; } });
+  #plate(g) { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), through(new THREE.MeshStandardMaterial({ roughness: 0.42, emissive: 0xffffff, emissiveIntensity: 0.07 }), this.u)), back = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 0.06).translate(0, 0, -0.045), this.steel); back.castShadow = true; m.add(back); g.add(m); m.visible = false; return { m, key: '' }; }
+  /** Put a sign on a plate; h: height of its letters in metres. */
+  #print(p, spec, h) {
+    const key = JSON.stringify([spec.kind, spec.to, spec.ref, spec.air, spec.med, spec.side, spec.flat, spec.blue, spec.lanes, spec.pitch]); if (key !== p.key) { p.key = key; const cv = document.createElement('canvas'), q = plan(spec); draw(cv, spec, Math.min(PX, 1400 / q.w), q); p.size = q; const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = this.aniso; const a = p.m.material; a.map?.dispose(); if (!a.map) a.needsUpdate = true; a.map = a.emissiveMap = t; }
+    p.m.visible = true; p.w = p.size.w * h; p.t = p.size.t * h; p.m.scale.set(p.w, p.t, 1);
   }
-}
-/** The plate itself, on a canvas of 640 × 333. */
-export function paint(cv, t, turn, blue, motorways) {
-  const c = cv.getContext('2d'), F = (w, px) => { c.font = `${w} ${px}px "Heebo Variable", sans-serif`; }; c.clearRect(0, 0, PX, PY); c.fillStyle = '#fff'; c.beginPath(); c.roundRect(2, 2, PX - 4, PY - 4, 26); c.fill(); c.fillStyle = blue ? '#0d4fa3' : '#0b6b3f'; c.beginPath(); c.roundRect(10, 10, PX - 20, PY - 20, 20); c.fill();
-  // The arrow stands on the side the road leaves; words fill the rest.
-  const L = turn < 0 ? 128 : 26, R = turn > 0 ? PX - 128 : PX - 26, arrowX = turn > 0 ? PX - 70 : turn < 0 ? 70 : 0; c.strokeStyle = '#fff'; c.lineWidth = 17; c.lineCap = c.lineJoin = 'round'; if (turn) { c.beginPath(); const d = turn * 30; c.moveTo(arrowX - d, 214); c.lineTo(arrowX + d, 116); c.moveTo(arrowX - d * 0.35, 112); c.lineTo(arrowX + d, 116); c.lineTo(arrowX + d * 1.05, 172); c.stroke(); }
-  c.textBaseline = 'middle'; c.direction = 'rtl'; let y = 26; if (t.name) { c.textAlign = 'right'; F(500, 30); c.fillStyle = '#fff'; c.fillText(t.name, R, y + 18, R - L); y += 40; }
-  const rows = t.to.length, refs = t.ref.length ? 1 : 0, en = t.en.length && rows < 3 ? 1 : 0, room = PY - 24 - y - en * 34, px = Math.min(74, (room / Math.max(1, rows + (refs && !rows ? 1 : 0))) * 0.78); let x0 = L;
-  if (refs) { c.textAlign = 'center'; for (const r of t.ref) { F(800, 46); const w = Math.max(74, c.measureText(r).width + 30); c.fillStyle = '#fff'; c.beginPath(); c.roundRect(x0, y + 10, w, 66, 12); c.fill(); c.fillStyle = motorways?.has(r) ? '#0d4fa3' : r.length < 3 ? '#b3161c' : r.length === 3 ? '#0b6b3f' : '#15181c'; c.beginPath(); c.roundRect(x0 + 5, y + 15, w - 10, 56, 9); c.fill(); c.fillStyle = '#fff'; c.fillText(r, x0 + w / 2, y + 45); x0 += w + 10; } if (t.air || t.med) { F(700, 54); c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(t.air ? '✈\uFE0E' : 'H', x0 + 4, y + 45); x0 += 64; } }
-  c.textAlign = 'right'; c.fillStyle = '#fff'; t.to.forEach((s, i) => { F(700, px); const left = i === 0 && refs ? x0 + 8 : L, k = Math.min(1, (R - left) / c.measureText(s).width); c.save(); c.translate(R, y + (room / rows) * (i + 0.5)); c.scale(Math.max(k, 0.5), Math.max(k, 0.5) < 0.75 ? 0.85 : 1); c.fillText(s, 0, 0); c.restore(); });
-  if (en) { c.direction = 'ltr'; c.textAlign = 'right'; F(500, 30); c.fillText(t.en.join(', '), R, PY - 34, R - L); }
+  /** signs: [{ x, y, h, size, side, right, left, lane, exit, ahead }]; right and left: the edges of the road, lane: middle of the lane that leaves. */
+  show(signs, gores = []) {
+    this.sets.forEach((s, i) => {
+      const q = signs[i]; s.g.visible = !!q; if (!q) return; s.g.position.set(q.x, 0, -q.y); s.g.rotation.y = -q.h; const [a, b] = s.plates; b.m.visible = false; this.#print(a, q.exit, q.size); let ax = q.lane, top = a.t; if (q.ahead) { this.#print(b, q.ahead, q.size); top = Math.max(top, b.t); const edge = q.middle + (q.side * b.w) / 2; ax = q.side > 0 ? Math.max(ax, edge + 0.3 + a.w / 2) : Math.min(ax, edge - 0.3 - a.w / 2); b.m.position.set(q.middle, CLEAR + b.t / 2, 0.56); } a.m.position.set(ax, CLEAR + a.t / 2, 0.56); q.at = ax;
+      const far = ax + (q.side * a.w) / 2, post = q.side > 0 ? Math.max(q.right, far + 0.5) : Math.min(q.left, far - 0.5), end = q.ahead ? (q.side > 0 ? Math.min(q.left, q.middle - b.w / 2 - 0.5) : Math.max(q.right, q.middle + b.w / 2 + 0.5)) : ax - q.side * (a.w / 2 - 0.3), y = CLEAR + Math.min(a.t, q.ahead ? b.t : a.t) / 2, x0 = Math.min(post, end), L = Math.round(Math.abs(post - end) * 2) / 2;
+      if (L !== s.L) { s.L = L; s.beam.geometry.dispose(); s.beam.geometry = truss(L); } s.beam.position.set(x0, y, 0); s.posts.forEach((p, k) => { const on = !k || !!q.ahead; p.m.visible = p.f.visible = on; const x = k ? end : post; p.m.position.set(x, 0, 0); p.m.scale.y = y + 0.6; p.f.position.set(x, 0, 0); });
+    });
+    this.gores.forEach((s, i) => { const q = gores[i]; s.g.visible = !!q; if (!q) return; s.g.position.set(q.x, 0, -q.y); s.g.rotation.y = -q.h; this.#print(s.p, { kind: 'gore', side: q.side }, 0.22); s.p.m.position.set(0, 1.35 + s.p.t / 2, 0.03); });
+  }
 }
