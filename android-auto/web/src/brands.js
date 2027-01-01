@@ -1,0 +1,52 @@
+/* The signs of Israel's petrol companies, drawn after photographs of their stations. Every mark is drawn in a box of 1 × 1 whose middle is (0, 0), y down. */
+const FONT = '"Heebo Variable", sans-serif', TAU = Math.PI * 2;
+/** Strokes with square corners: lists of x, y with y up from the foot of the letter. */
+function strokes(c, list, x, y, h, w, ink, skew = 0) { c.save(); c.transform(1, 0, -skew, 1, x, y); c.strokeStyle = ink; c.lineWidth = w * h; c.lineJoin = 'miter'; c.lineCap = 'butt'; for (const q of list) { c.beginPath(); for (let i = 0; i < q.length; i += 2) c.lineTo(q[i] * h, -q[i + 1] * h); c.stroke(); } c.restore(); }
+function word(c, s, x, y, h, ink, { weight = 800, skew = 0, max = 0, dir = 'rtl', align = 'center' } = {}) { c.save(); c.font = `${weight} ${h}px ${FONT}`; c.direction = dir; c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = ink; const k = max ? Math.min(1, max / c.measureText(s).width) : 1; c.transform(k, 0, -skew, 1, x, y); c.fillText(s, 0, 0); c.restore(); }
+const disc = (c, r, fill) => { c.fillStyle = fill; c.beginPath(); c.arc(0, 0, r, 0, TAU); c.fill(); };
+function triangle(c, r, R, fill) { c.fillStyle = fill; c.beginPath(); c.moveTo(0, -r * 0.62); c.arcTo(r, -r * 0.62, 0, r * 0.84, R); c.arcTo(0, r * 0.84, -r, -r * 0.62, R); c.arcTo(-r, -r * 0.62, 0, -r * 0.62, R); c.closePath(); c.fill(); }
+const NAVY = '#14246b', YELLOW = '#ffd400';
+
+function paz(c) {
+  c.save(); c.translate(0, 0.03); triangle(c, 0.5, 0.07, NAVY); c.translate(0, -0.012); triangle(c, 0.415, 0.05, YELLOW); c.restore();
+  strokes(c, [[0.02, 0.1, 0.86, 0.1, 0.86, 0.9, 0.12, 0.9, 0.12, 0.42, 0.52, 0.42]], 0.02, 0.05, 0.2, 0.21, NAVY); strokes(c, [[0, 0.9, 0.72, 0.9], [0.47, 0.9, 0.47, 0]], -0.16, 0.05, 0.2, 0.21, NAVY);
+}
+function delek(c) { disc(c, 0.49, '#c9ced2'); disc(c, 0.445, '#c40d2a'); const g = c.createRadialGradient(-0.1, -0.2, 0.05, 0, 0, 0.45); g.addColorStop(0, 'rgba(255,255,255,.16)'); g.addColorStop(1, 'rgba(60,0,10,.16)'); disc(c, 0.445, g); strokes(c, [[0, 0.9, 0.98, 0.9], [0.84, 0.9, 0.84, 0]], 0.12, 0.13, 0.24, 0.2, '#fff', 0.18); strokes(c, [[0.1, 1.28, 0.1, 0.9, 0.82, 0.9, 0.66, 0.36, 0.34, 0]], -0.12, 0.13, 0.24, 0.2, '#fff', 0.18); strokes(c, [[0, 0.9, 0.86, 0.9, 0.74, 0.34, 0.44, 0.06], [0.1, 0.58, 0.1, -0.26]], -0.38, 0.13, 0.24, 0.2, '#fff', 0.18); }
+function flower(c, r = 0.49) { const petals = (k, fill) => { c.fillStyle = fill; for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU - Math.PI / 2 + 0.16; c.beginPath(); c.arc(Math.cos(a) * r * 0.58, Math.sin(a) * r * 0.58, r * 0.4 * k, 0, TAU); c.fill(); } c.beginPath(); c.arc(0, 0, r * 0.5, 0, TAU); c.fill(); }; petals(1.06, '#b00f2c'); petals(0.97, '#ea1d3f'); c.fillStyle = '#ffd21f'; c.beginPath(); for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU - Math.PI / 2 + 0.16, q = r * (i % 2 ? 0.19 : 0.33); c.lineTo(Math.cos(a) * q, Math.sin(a) * q); } c.closePath(); c.lineJoin = 'round'; c.lineWidth = r * 0.1; c.strokeStyle = '#ffd21f'; c.fill(); c.stroke(); }
+/** Three waves in a circle. */
+function waves(c, ink, r = 0.42) { c.save(); c.beginPath(); c.arc(0, 0, r, 0, TAU); c.clip(); c.strokeStyle = ink; c.lineWidth = r * 0.3; for (const y of [-0.62, -0.12, 0.38, 0.88]) { c.beginPath(); c.moveTo(-r * 1.2, (y + 0.5) * r); c.bezierCurveTo(-r * 0.4, (y + 0.4) * r, -r * 0.2, (y - 0.35) * r, r * 1.2, (y - 0.5) * r); c.stroke(); } c.restore(); }
+function ten(c) { disc(c, 0.49, '#aab2ba'); disc(c, 0.46, '#1d4b9a'); word(c, '1', -0.17, 0.03, 0.66, '#fff', { weight: 900, dir: 'ltr' }); c.strokeStyle = '#fff'; c.lineWidth = 0.1; c.beginPath(); c.ellipse(0.15, 0, 0.17, 0.2, 0, 0, TAU); c.stroke(); c.fillStyle = '#e2383c'; c.beginPath(); c.ellipse(0.15, 0, 0.125, 0.155, 0, 0, TAU); c.fill(); }
+const plainMark = (name) => (c) => { c.fillStyle = '#1f3a5f'; c.beginPath(); c.roundRect(-0.48, -0.48, 0.96, 0.96, 0.12); c.fill(); c.fillStyle = '#fff'; pumpIcon(c, 0, name ? -0.1 : 0, name ? 0.58 : 0.8); if (name) word(c, name, 0, 0.34, 0.2, '#fff', { max: 0.86 }); };
+/** The pump of the road sign. */
+export function pumpIcon(c, x, y, s) { c.save(); c.translate(x, y); c.scale(s, s); c.beginPath(); c.roundRect(-0.34, -0.45, 0.46, 0.9, 0.05); c.fill(); c.save(); c.globalCompositeOperation = 'destination-out'; c.beginPath(); c.roundRect(-0.25, -0.35, 0.28, 0.24, 0.03); c.fill(); c.restore(); c.strokeStyle = c.fillStyle; c.lineWidth = 0.07; c.lineJoin = 'round'; c.beginPath(); c.moveTo(0.12, 0.02); c.lineTo(0.21, 0.02); c.lineTo(0.21, 0.28); c.quadraticCurveTo(0.28, 0.4, 0.35, 0.28); c.lineTo(0.35, -0.14); c.lineTo(0.2, -0.33); c.stroke(); c.restore(); }
+
+/* body: fascia, under: its lower edge, post: columns, pump: panel of the dispensers, floor: the forecourt, slab: the tall sign by the road. Colours are sRGB. */
+export const BRANDS = {
+  paz: { he: 'פז', test: /^פז|\bpaz\b/i, mark: paz, body: '#ffd400', under: '#e8ecef', post: '#a9adaf', pump: '#ffd400', floor: '#6f6e6a', slab: '#23262a', rim: '#ffd400', glow: 0.9, strip(c, W, H) { c.fillStyle = YELLOW; c.fillRect(0, 0, W, H); } },
+  delek: { he: 'דלק', test: /דלק(?!י)|\bdelek\b/i, mark: delek, body: '#eef0ef', under: '#eef0ef', post: '#e9e7e2', pump: '#0f8f86', floor: '#6d2c2a', slab: '#0b7f78', rim: '#0b7f78', band: '#0a8a80', glow: 0.35 },
+  sonol: { he: 'סונול', test: /סונול|\bsonol\b/i, mark: (c) => flower(c), body: '#e3122b', under: '#f3f4f4', post: '#f1f1ee', pump: '#e3122b', floor: '#77756f', slab: '#e3122b', rim: '#ffffff', glow: 0.8 },
+  alon: { he: 'דור אלון', test: /דור[ -]?אלון|dor[ -]?alon/i, mark: (c) => { c.fillStyle = '#0d5b3c'; c.beginPath(); c.roundRect(-0.48, -0.48, 0.96, 0.96, 0.14); c.fill(); c.save(); c.translate(0, -0.1); waves(c, '#fff', 0.3); c.restore(); word(c, 'דור אלון', 0, 0.34, 0.19, '#fff', { max: 0.84 }); }, body: '#f2f5f3', under: '#f2f5f3', post: '#f0f0ec', pump: '#0f7a4b', floor: '#6f6f6b', slab: '#0b4a33', rim: '#37b34a', band: '#1fa04b', glow: 0.55 },
+  ten: { he: 'טן', test: /^טן\b|^ten\b|\b10 ?ten\b/i, mark: ten, body: '#1d57a5', under: '#eceff1', post: '#1d57a5', pump: '#1d4b9a', floor: '#73726d', slab: '#1d57a5', rim: '#ffffff', glow: 0.5 },
+};
+/** The company behind a name on the map; an unknown name keeps its own words on a neutral sign, and nothing is made up. */
+export function brandOf(name = '') { for (const [k, b] of Object.entries(BRANDS)) if (b.test.test(name.trim())) return { key: k, ...b }; const he = name.trim(); return { key: `own|${he}`, he: he || 'תחנת דלק', mark: plainMark(he), body: '#e9ecee', under: '#f4f5f5', post: '#e6e6e2', pump: '#39506b', floor: '#73726d', slab: '#1f3a5f', rim: '#ffffff', glow: 0.35, own: true }; }
+
+/* Where each picture lies in the 1024 × 1024 sheet of a company: [x, y, w, h]. */
+export const SHEET = { mark: [0, 0, 512, 512], pump: [512, 0, 300, 512], word: [0, 520, 1024, 240], slab: [824, 0, 200, 512], board: [0, 768, 512, 256], tag: [520, 768, 496, 140] };
+/** Draw the sheet: the round mark, a pump's front, the words on the roof's edge, the tall sign. */
+export function sheet(b, cv = document.createElement('canvas')) {
+  cv.width = cv.height = 1024; const c = cv.getContext('2d'), at = (k, f) => { const [x, y, w, h] = SHEET[k]; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); f(w, h); c.restore(); }, mark = (x, y, s) => { c.save(); c.translate(x, y); c.scale(s, s); b.mark(c); c.restore(); };
+  at('mark', (w, h) => mark(w / 2, h / 2, 500));
+  at('pump', (w, h) => { c.fillStyle = '#b9bec1'; c.fillRect(0, 0, w, h); c.fillStyle = b.pump; c.beginPath(); c.moveTo(0, 0); c.lineTo(w * 0.93, 0); c.quadraticCurveTo(w, 0, w * 0.97, h * 0.1); c.lineTo(w * 0.8, h * 0.9); c.quadraticCurveTo(w * 0.77, h, w * 0.66, h); c.lineTo(0, h); c.closePath(); c.fill(); c.lineWidth = 9; c.strokeStyle = b.key === 'paz' ? NAVY : 'rgba(255,255,255,.85)'; c.stroke(); mark(w * 0.3, h * 0.2, w * 0.42); });
+  at('slab', (w, h) => { const g = c.createLinearGradient(0, 0, w, 0); c.fillStyle = b.slab; c.fillRect(0, 0, w, h); g.addColorStop(0, 'rgba(255,255,255,.10)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.16)'); c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#111416'; c.beginPath(); c.roundRect(w * 0.12, h * 0.36, w * 0.76, h * 0.5, 8); c.fill(); word(c, b.own ? 'דלק' : b.he, w / 2, h * 0.2, 58, b.key === 'paz' ? YELLOW : '#fff', { max: w * 0.8 }); for (const [i, s] of ['95', 'סולר'].entries()) word(c, s, w / 2, h * (0.49 + i * 0.22), 44, '#dfe4e6', { weight: 700 }); });
+  at('word', (w, h) => {
+    const mid = h / 2; if (b.key === 'sonol') { c.fillStyle = '#f6f7f7'; c.beginPath(); c.moveTo(w * 0.06, 0); c.lineTo(w * 0.94, 0); c.quadraticCurveTo(w * 0.9, h * 0.7, w * 0.76, h); c.lineTo(w * 0.24, h); c.quadraticCurveTo(w * 0.1, h * 0.7, w * 0.06, 0); c.fill(); word(c, 'סונול', w * 0.42, mid + 8, 210, '#0d57b0', { weight: 900, skew: 0.16 }); }
+    else if (b.key === 'paz') { c.fillStyle = '#fff'; c.fillRect(w * 0.02, h * 0.06, w * 0.26, h * 0.88); mark(w * 0.15, mid, h * 0.92); word(c, 'yellow', w * 0.63, mid - 6, 190, '#d9151f', { weight: 800, dir: 'ltr' }); }
+    else if (b.key === 'ten') { c.fillStyle = '#eef1f3'; c.beginPath(); c.moveTo(0, 0); c.bezierCurveTo(w * 0.14, h * 0.1, w * 0.12, h * 0.9, w * 0.3, h); c.lineTo(w * 0.7, h); c.bezierCurveTo(w * 0.88, h * 0.9, w * 0.86, h * 0.1, w, 0); c.closePath(); c.fill(); c.strokeStyle = '#d9363c'; c.lineWidth = 8; c.stroke(); word(c, 'Ten', w * 0.62, mid + 8, 190, '#1d4b9a', { weight: 800, dir: 'ltr' }); }
+    else if (b.key === 'alon') { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#0e6b41'); g.addColorStop(0.55, '#1fa04b'); g.addColorStop(1, '#a9d83c'); c.fillStyle = g; c.beginPath(); c.moveTo(w * 0.02, 0); c.lineTo(w, 0); c.bezierCurveTo(w * 0.86, h * 0.2, w * 0.84, h * 0.9, w * 0.66, h); c.lineTo(w * 0.02, h); c.closePath(); c.fill(); c.save(); c.translate(w * 0.13, mid); c.scale(h, h); waves(c, '#fff', 0.38); c.restore(); word(c, 'דור אלון', w * 0.47, mid + 8, 170, '#fff', { weight: 800, max: w * 0.46 }); }
+    else word(c, b.he, w / 2, mid + 8, 180, b.key === 'delek' ? '#c40d2a' : '#1f3a5f', { max: w * 0.94 });
+  });
+  at('board', (w, h) => { c.fillStyle = b.pump; c.fillRect(0, 0, w, h); mark(w * 0.78, h / 2, h * 0.8); word(c, 'שירות עצמי', w * 0.34, h * 0.5, 78, b.key === 'paz' ? NAVY : '#fff', { max: w * 0.56 }); });
+  at('tag', (w, h) => { c.fillStyle = '#c5161f'; c.fillRect(0, 0, w, h); word(c, 'yellow', w / 2, h / 2 - 2, 112, YELLOW, { dir: 'ltr' }); });
+  return cv;
+}
