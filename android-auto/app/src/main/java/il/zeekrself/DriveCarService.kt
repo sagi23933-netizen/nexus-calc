@@ -46,6 +46,6 @@ class DriveScreen(car: CarContext, private val surface: CarSurface) : Screen(car
     }
     override fun onGetTemplate(): Template {
         fun button(icon: Int, run: () -> Unit) = Action.Builder().setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, icon)).build()).setOnClickListener(run).build()
-        return NavigationTemplate.Builder().setActionStrip(ActionStrip.Builder().addAction(button(R.drawable.ic_camera) { surface.nextCamera() }).addAction(button(R.drawable.ic_reset) { surface.resetTrip() }).build()).build()
+        return NavigationTemplate.Builder().setActionStrip(ActionStrip.Builder().addAction(button(R.drawable.ic_camera) { surface.nextCamera() }).build()).build()
     }
 }

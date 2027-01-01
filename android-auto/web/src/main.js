@@ -52,7 +52,7 @@ const beam = new THREE.SpotLight(0xf2f5ff, 0, 95, 0.5, 0.75, 1.6); beam.position
 /* Three views of the world: layer 0 is what the camera sees, 1 what wet asphalt mirrors, 2 what the paint mirrors, 3 trees for the better mirrors. */
 const also = (layer, ...list) => list.flat().forEach((x) => x.layers.enable(layer));
 {
-  const S = scenery.sets, ground = [road.mesh, ...scenery.terrain.map((t) => t.mesh)];
+  place.mask = scenery.tu; const S = scenery.sets, ground = [road.mesh, ...scenery.terrain.map((t) => t.mesh)];
   also(1, sky.dome, road.jersey, scenery.poles, scenery.lamps, glows.pts, hero.ghost, hero.fixtures, traffic.all.flatMap((t) => t.parts.filter((q) => q.body || q.lamp).map((q) => q.mesh)));
   also(2, sky.dome, road.jersey, scenery.poles, glows.pts, ground, place.ground);
   also(3, Object.keys(S).filter((k) => /palm|tree|pine|cypress/.test(k)).flatMap((k) => S[k].parts));
@@ -108,7 +108,7 @@ window.engine = {
     if (i) { Object.assign(insets, i); for (const k of 'ltrb') document.documentElement.style.setProperty(`--${k}`, `${insets[k]}px`); resize(); }
     if (r.plate !== undefined) hero.setPlate(r.plate); if (r.pos) world.stale = false; Object.assign(world, r); if (key) { drive.replan(); again = true; }
   },
-  camera() { mode = (mode + 1) % MODES.length; }, nav, city, drive, place, gov, signs, glass, rail, work, streets, line: () => line, toast: (t) => drive.toast(t), back: () => drive.back() || menu.back(), setMode(m) { mode = Math.max(0, MODES.indexOf(m)); },
+  traffic, camera() { mode = (mode + 1) % MODES.length; }, nav, city, drive, place, gov, signs, glass, rail, work, streets, line: () => line, toast: (t) => drive.toast(t), back: () => drive.back() || menu.back(), setMode(m) { mode = Math.max(0, MODES.indexOf(m)); },
   world, road, traffic, sky, now: null, ready: false, quality,
 };
 let repop = true; const cam = new THREE.Vector3(0, 2.3, 8), tgt = new THREE.Vector3(0, 1, -6), CP = new THREE.Vector3(), CT = new THREE.Vector3(), V0 = new THREE.Vector3(0, 0.9, 0);
@@ -163,7 +163,7 @@ function step(dt, t) {
     const n = Math.floor(still / 16), a = (still % 16) / 16; cut = n !== shot; shot = n; if (n % 2) { CP.set(-1.5 + a * 0.9, 0.95 + a * 0.35, -5.9 - a * 0.9); CT.set(0.1, 0.78, 0); } else { CP.set(-1.1 + a * 1.1, 1.9 - a * 0.45, 7.2 - a * 1.1); CT.set(-0.5 + a * 0.3, 0.95, -5); } }
   else if (still > 20 && m === 'chase' && !nav.on) { const a = 0.5 + (still - 20) * 0.1; CP.set(Math.sin(a) * 6.6, 1.5 + Math.sin(still * 0.07) * 0.5, Math.cos(a) * 6.6); CT.set(0, 0.72, 0); }
   else if ((still > 14 || !world.here) && m === 'above' && !nav.on && !document.body.classList.contains('in-menu') && !document.body.classList.contains('in-go') && !city.want) { const a = (world.here ? still - 14 : still + 9) * 0.07; let q = world.here ? 10.5 : 7.4; while (q > 4.6 && place.solid(Math.sin(a) * q, Math.cos(a) * q)) q -= 1.2; CP.set(Math.sin(a) * q, world.here ? 3.1 + Math.sin(still * 0.05) * 1.5 : 1.7, Math.cos(a) * q); CT.set(0, 0.9, 0); } // parked: once around the car, in the real street
-  else if (m === 'above') { const near = nav.view && !nav.view.off ? smooth(140, 40, nav.view.dist) : 0; CP.set((-4.5 + g * 0.7) * (1 - near * 0.8) - world.gx * 1.6, 2.75 + g * 1.3 + near * 5.2, 7.2 + g * 2.4 + near * 5.4); CT.set(0.5 * (1 - near) + yaw * 7 * (1 - near * 0.5), 0.75, -7.5 - g * 7 - near * 1.5); if (camera.aspect < 1) { CP.x *= 0.62; CP.y += 1.6; CP.z += 2.6; CT.z += 5.5; CT.y -= 0.7; CT.x += 0.3; } } // over the left shoulder, low enough to see the wheels turn; higher before a junction
+  else if (m === 'above') { const near = nav.view && !nav.view.off ? smooth(140, 40, nav.view.dist) : 0; led = damp(led, nav.on ? 1 : 0, 1.5, dt); CP.set((-3.7 + led * 0.75 + g * 0.5) * (1 - near * 0.8) - world.gx * 1.6, 2.75 + g * 1.3 + near * 5.2, 7.4 + led * 0.4 + g * 2.4 + near * 5.4); CT.set((1.7 + led * 0.4) * (1 - near * 0.7) + yaw * 7 * (1 - near * 0.5), 0.75, -7.5 - g * 7 - near * 1.5); if (camera.aspect < 1) { CP.x *= 0.62; CP.y += 1.6; CP.z += 2.6; CT.z += 5.5; CT.y -= 0.7; CT.x += 0.3; } } // over the left shoulder, low enough to see the wheels turn; higher before a junction
   else if (m === 'chase') { CP.set(-world.gx * 1.1 + 0.0, 2.12 + g * 0.2, 7.35 + g * 0.9 - world.accel * 0.12); CT.set(yaw * 6, 1.12, -9); } else if (m === 'low') { CP.set(2.05, 0.95, 5.7); CT.set(-0.6, 0.9, -4); } else if (m === 'front') { CP.set(-2.0, 1.0, -6.4); CT.set(0.25, 0.72, 0.2); } else { CP.set(0, 42, 20); CT.set(0, 0, -19); }
   if (city.turn || city.tip) { if (performance.now() - city.touched > 3500) { city.turn = damp(city.turn, 0, 2, dt); city.tip = damp(city.tip, 0, 2, dt); if (Math.abs(city.turn) + Math.abs(city.tip) < 0.01) city.turn = city.tip = 0; } const q = Math.hypot(CP.x, CP.z), a = Math.atan2(CP.x, CP.z) + city.turn, k = clamp(Math.abs(city.turn) * 2 + Math.abs(city.tip)); CP.set(Math.sin(a) * q, Math.max(0.7, CP.y + city.tip * 7), Math.cos(a) * q); CT.lerp(V0, k); }
   if (cut) { cam.copy(CP); tgt.copy(CT); }
@@ -173,7 +173,7 @@ function step(dt, t) {
   const gloom = Math.max(dark, smooth(0.2, 0.6, city.b)), night = gloom > (nightly ? 0.4 : 0.5); if (night !== nightly) { nightly = night; document.body.classList.toggle('night', night); } tone = damp(tone, night ? 1 : 0, 5, dt); glass.update(dt, { W: innerWidth, H: innerHeight, g: drive.g, dark: tone, sun: sunNow.az - head });
 }
 let uiT = 0, warned = null, nightly = false, tone = 0; function warn() { const a = world.alert; if (a?.kind === 'speed_camera' && a.d !== warned && world.show > 4) { warned = a.d; say('מצלמת מהירות לפניכם'); } }
-let shot = -1, snap = true, laneT = 0, effFlow = 20, wet = 0, lastLat = 0;
+let shot = -1, snap = true, laneT = 0, effFlow = 20, wet = 0, lastLat = 0, led = 0;
 /* While the city covers the street, get everything in the street ready, so that the dive down to the car is smooth. */
 let warm = 0; function prepare() { warm = 1; renderer.setRenderTarget(post.rt); const r = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); r.catch(() => {}).finally(() => { warm = 2; }); }
 function draw() {

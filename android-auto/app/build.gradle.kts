@@ -8,7 +8,7 @@ val keys = Properties().apply { rootProject.file("keystore.properties").takeIf {
 android {
     namespace = "il.zeekrself"
     compileSdk = 36
-    defaultConfig { applicationId = "il.zeekrself"; minSdk = 26; targetSdk = 36; versionCode = 5; versionName = "1.4" }
+    defaultConfig { applicationId = "il.zeekrself"; minSdk = 26; targetSdk = 36; versionCode = 6; versionName = "1.5" }
     // drive: on the navigation surface while driving; Android Auto accepts it only from Google Play.
     // parked: an ordinary game screen for Android 15+, shown by Android Auto only while the car stands still.
     flavorDimensions += "mode"

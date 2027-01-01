@@ -40,14 +40,15 @@ export function lighter(geo, ratio, leaf = false) {
   let [idx] = MeshoptSimplifier.simplify(I instanceof Uint32Array ? I : Uint32Array.from(I), P, 3, n, 0.02); if (idx.length > n * 1.8) [idx] = MeshoptSimplifier.simplifySloppy(Uint32Array.from(I), P, 3, null, n, 0.05);
   if (idx.length < 90) return geo; g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
 }
+const PARTS = new Set(['paint', 'glass', 'chrome', 'col', 'head', 'tail', 'tex']);
 /** One entry per role and texture: { role, geo, map, emissiveMap, color }. */
 function flatten(root, name) {
   root.updateMatrixWorld(true); const by = new Map();
   root.traverse((o) => {
-    // Two of the saloons ship their windows as a second, untextured paint mesh.
-    if (!o.isMesh) return; const m = o.material, role = (name === 'mazda3' || name === 'sedan10') && m.name === 'paint' && !m.map && o.geometry.index?.count < 900 ? 'glass' : m.name, key = `${role}|${m.map?.uuid ?? ''}`;
+    // Identical materials were merged when the models were packed, so a part is known by its own name, not by its material's.
+    if (!o.isMesh) return; const m = o.material, part = o.name.replace(/_\d+$/, ''), role = PARTS.has(part) ? part : m.name, key = `${role}|${m.map?.uuid ?? ''}`;
     if (!by.has(key)) by.set(key, { role, map: m.map, emissiveMap: m.emissiveMap, color: m.color, list: [] });
-    by.get(key).list.push(bake(o, ['position', 'normal', ...(m.map ? ['uv'] : []), ...(role === 'col' ? ['color'] : [])]));
+    by.get(key).list.push(bake(o, ['position', 'normal', ...(m.map ? ['uv'] : []), ...(role === 'col' || ((role === 'head' || role === 'tail') && !m.map && o.geometry.attributes.color) ? ['color'] : [])]));
   });
   return [...by.values()].map(({ list, ...r }) => ({ ...r, geo: list.length > 1 ? mergeGeometries(list) : list[0] }));
 }

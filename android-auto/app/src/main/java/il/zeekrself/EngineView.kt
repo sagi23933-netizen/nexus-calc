@@ -65,7 +65,6 @@ class EngineView(context: Context, private val mode: String = "") : FrameLayout(
     /** Closes an open panel. [done] hears false when there was nothing to close. */
     fun back(done: (Boolean) -> Unit) { val w = web; if (!ready || w == null) done(false) else w.evaluateJavascript("engine.back()") { done(it == "true") } }
     fun nextCamera() = run("engine.camera()")
-    fun resetTrip() = run("engine.resetTrip()")
     fun pause() { web?.onPause() }
     fun resume() { web?.onResume() }
     fun destroy() { ready = false; voice?.close(); voice = null; removeAllViews(); web?.destroy(); web = null }

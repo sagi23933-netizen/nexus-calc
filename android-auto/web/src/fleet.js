@@ -2,14 +2,14 @@ import * as THREE from 'three';
 
 /* Where the lamps and plates sit on each body, in metres: [inner x, outer x, bottom y, top y]. Measured on the models. */
 const SPEC = {
-  tucson: { w: 0.16, tail: [0.38, 0.79, 1.0, 1.16], head: [0.56, 0.84, 0.8, 0.97], plate: [0.73, 0.43], tint: 'vertex' },
+  tucson: { w: 0.16, tail: [0.38, 0.79, 1.0, 1.16], head: [0.56, 0.84, 0.8, 0.97], plate: [0.73, 0.43] },
   sedan10: { w: 0.15, tail: [0.47, 0.78, 0.74, 0.9], head: [0.48, 0.79, 0.7, 0.86], plate: [0.63, 0.43], bar: [0.9, 0.97] },
   hatch: { w: 0.17, tail: [0.5, 0.69, 0.68, 0.97], head: [0.37, 0.75, 0.64, 0.79], plate: [0.77, 0.36], tint: [0.55, 1] },
-  duster: { w: 0.09, tail: [0.56, 0.69, 0.84, 1.1], head: [0.5, 0.82, 0.7, 0.86], plate: [0.78, 0.47], tint: [0.027, 1.6] },
+  duster: { w: 0.09, tail: [0.56, 0.69, 0.84, 1.1], head: [0.5, 0.82, 0.7, 0.86], plate: [0.78, 0.47] },
   suv: { w: 0.11, tail: [0.5, 0.82, 0.93, 1.09], head: [0.43, 0.83, 0.75, 0.89], plate: [0.97, 0.47], tint: 'red' },
   mazda3: { w: 0.2, tail: [0.36, 0.78, 0.86, 0.97], head: [0.46, 0.82, 0.72, 0.84], plate: [0.57, 0.33] },
   sprinter: { w: 0.07, tail: [0.69, 0.83, 0.66, 1.13], head: [0.54, 0.82, 0.74, 0.9], plate: [0.62, 0.39], tint: [0.63, 1], heavy: true },
-  boxtruck: { w: 0.04, tail: [0.74, 0.92, 0.5, 0.62], head: [0.4, 0.78, 0.76, 0.87], plate: [0.52, 0.33], tint: [0.012, 1.1], heavy: true },
+  boxtruck: { w: 0.04, tail: [0.74, 0.92, 0.5, 0.62], head: [0.4, 0.78, 0.76, 0.87], plate: [0.52, 0.33], heavy: true },
   bus: { w: 0.02, tail: [0.8, 0.98, 1.1, 1.4], head: [0.64, 0.98, 0.72, 0.86], plate: [0.85, 0.45], heavy: true, bus: true },
 };
 const PLATE = [0.52, 0.11];
@@ -98,26 +98,44 @@ export function hubs(parts) {
 function rolling(m) {
   const was = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (sh, r) => {
     was.call(m, sh, r); sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aHub; attribute vec2 aRoll;
+      attribute vec4 aHub; attribute vec2 aRoll; varying float vWheel;
       vec3 rolled(vec3 p){ float c=cos(aRoll.x), s=sin(aRoll.x); p=vec3(p.x,p.y*c+p.z*s,p.z*c-p.y*s); if(aHub.w>1.5){ float a=cos(aRoll.y), b=sin(aRoll.y); p=vec3(p.x*a-p.z*b,p.y,p.z*a+p.x*b); } return p; }`)
-      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif(aHub.w>.5) objectNormal=rolled(objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\nif(aHub.w>.5) transformed=rolled(transformed-aHub.xyz)+aHub.xyz;');
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif(aHub.w>.5) objectNormal=rolled(objectNormal);').replace('#include <begin_vertex>', '#include <begin_vertex>\nvWheel=aHub.w; if(aHub.w>.5) transformed=rolled(transformed-aHub.xyz)+aHub.xyz;');
+    // A wheel keeps its own colours whatever the body is painted: rubber stays rubber, the rim is bare alloy.
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWheel; float gRim;').replace('#include <alphamap_fragment>', `gRim=0.; if(vWheel>.5){
+      #ifdef USE_MAP
+      vec3 wt=sampledDiffuseColor.rgb;
+      #else
+      vec3 wt=diffuseColor.rgb;
+      #endif
+      float wl=max(wt.r,max(wt.g,wt.b)); gRim=smoothstep(.16,.45,wl); diffuseColor.rgb=vec3(wl)*mix(1.,.66,gRim); }
+      #include <alphamap_fragment>`).replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.3,gRim); metalnessFactor=mix(metalnessFactor,.78,gRim);');
   }; m.customProgramCacheKey = () => `roll${key}`; return m;
 }
+
+/** Light grey trim on a car is brushed metal, not paper. */
+function alloy(m) {
+  const key = m.customProgramCacheKey(); m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nfloat gAl;').replace('#include <color_fragment>', '#include <color_fragment>\n{ vec3 t=diffuseColor.rgb; float hi=max(t.r,max(t.g,t.b)), lo=min(t.r,min(t.g,t.b)); gAl=smoothstep(.45,.7,lo)*(1.-smoothstep(.06,.16,hi-lo)); diffuseColor.rgb*=mix(1.,.58,gAl); }').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.32,gAl); metalnessFactor=mix(metalnessFactor,.72,gAl);'); };
+  m.customProgramCacheKey = () => `al${key}`; return m;
+}
+/** Public buses here are white with a light green band, whoever runs them. */
+function livery(geo) { const C = geo.attributes.color.array; for (let i = 0; i < C.length; i += 3) { const [r, g, b] = [C[i], C[i + 1], C[i + 2]]; if (g > 0.9 && b > 0.5) C.set([0.86, 0.88, 0.86], i); else if (g > 0.5 && b < 0.1) C.set([0.3, 0.62, 0.05], i); } }
 
 /** Vehicle types ready for instancing. */
 export function buildFleet(models) {
   const tail = lampMaterial(false), head = lampMaterial(true), glass = new THREE.MeshPhysicalMaterial({ color: 0x05070a, metalness: 0.1, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0, envMapIntensity: 1.25, side: THREE.DoubleSide });
-  const chrome = new THREE.MeshStandardMaterial({ color: 0xa9adb1, metalness: 0.9, roughness: 0.22, side: THREE.DoubleSide }), trim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xa9adb1, metalness: 0.9, roughness: 0.22, side: THREE.DoubleSide }), trimOf = () => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide }), trim = trimOf();
   const plates = new THREE.MeshStandardMaterial({ map: plateTexture(), roughness: 0.45, side: THREE.DoubleSide });
   return Object.entries(SPEC).map(([name, spec], n) => {
     const src = models[name], box = new THREE.Box3(), parts = []; for (const p of src) { p.geo.computeBoundingBox(); box.union(p.geo.boundingBox); } const size = box.getSize(new THREE.Vector3());
     const axles = hubs(src), own = (p, m) => (p.hub ? rolling(m === chrome || m === trim || m === glass ? m.clone() : m) : m); const biggest = src.filter((p) => p.role === 'tex' || p.role === 'paint' || p.role === 'col').sort((a, b) => b.geo.index.count - a.geo.index.count)[0];
     for (const p of src) {
-      if (p.role === 'tail' || p.role === 'head') { parts.push({ geo: p.geo, mat: new THREE.MeshStandardMaterial({ map: p.map, roughness: 0.2, side: THREE.DoubleSide }) }); continue; }
-      const painted = p.role === 'paint' || (p === biggest && (spec.tint === 'vertex' || name === 'duster' || name === 'boxtruck'));
+      if (p.role === 'tail' || p.role === 'head') { parts.push({ geo: p.geo, mat: new THREE.MeshStandardMaterial({ map: p.map, vertexColors: !!p.geo.attributes.color, roughness: 0.2, side: THREE.DoubleSide }) }); continue; }
+      if (spec.bus) { if (p.role === 'tex' && p.geo.index.count < 30) continue; if (p.role === 'col') livery(p.geo); } // the maker's lettering goes, the country's colours come
+      const painted = p.role === 'paint';
       if (painted) parts.push({ geo: p.geo, mat: own(p, paintMaterial(p, p.role === 'paint' && !p.map ? null : spec.tint)), farMat: own(p, paintMaterial(p, p.role === 'paint' && !p.map ? null : spec.tint, true)), tinted: true, body: true });
       else if (p.role === 'glass') parts.push({ geo: p.geo, mat: glass }); else if (p.role === 'chrome') parts.push({ geo: p.geo, mat: own(p, chrome) });
-      else parts.push({ geo: p.geo, mat: own(p, p.role === 'col' ? trim : new THREE.MeshStandardMaterial({ map: p.map, color: p.color, roughness: 0.6, side: THREE.DoubleSide })), body: p === biggest || p.geo.index.count > 4500 });
+      else parts.push({ geo: p.geo, mat: own(p, p.role === 'col' ? (spec.bus ? trim : alloy(trimOf())) : spec.bus ? new THREE.MeshStandardMaterial({ map: p.map, color: p.color, roughness: 0.6, side: THREE.DoubleSide }) : alloy(new THREE.MeshStandardMaterial({ map: p.map, color: p.color, roughness: 0.6, side: THREE.DoubleSide }))), body: p === biggest || p.geo.index.count > 4500 });
     }
     const solid = src.filter((p) => p.role !== 'glass'), T = lens(solid, 1, spec.tail), H = lens(solid, -1, spec.head);
     parts.push({ geo: T.geo, mat: tail, lamp: 'tail' }, { geo: H.geo, mat: head, lamp: 'head' });

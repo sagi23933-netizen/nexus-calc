@@ -72,16 +72,23 @@ export class Scenery {
   #terrain(side) {
     const rows = 92, cols = 20, g = new THREE.BufferGeometry(), idx = []; for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]]) g.setAttribute(k, new THREE.BufferAttribute(new Float32Array(rows * cols * n), n).setUsage(THREE.DynamicDrawUsage));
     for (let i = 0; i < rows - 1; i++) for (let j = 0; j < cols - 1; j++) { const a = i * cols + j, b = a + cols; side > 0 ? idx.push(a, a + 1, b, b, a + 1, b + 1) : idx.push(a, b, a + 1, b, b + 1, a + 1); } g.setIndex(idx);
-    const m = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.9 }); m.defines = { USE_UV: '' }; const t = this.tex; this.tu ??= { uNoise: { value: this.noise }, uGreen: { value: 0.5 }, uUrb: { value: 0 }, uReal: { value: 0 }, uWetT: { value: 0 }, tG: { value: t.green }, tD: { value: t.dry }, tS: { value: t.soil }, tP: { value: t.pavers }, tN: { value: t.ground_n } };
+    const m = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.9 }); m.defines = { USE_UV: '' }; const t = this.tex; this.tu ??= { uNoise: { value: this.noise }, uGreen: { value: 0.5 }, uUrb: { value: 0 }, uReal: { value: 0 }, uWetT: { value: 0 }, tG: { value: t.green }, tD: { value: t.dry }, tS: { value: t.soil }, tP: { value: t.pavers }, tN: { value: t.ground_n }, tC: { value: t.concrete }, uMask: { value: null }, uMaskAt: { value: new THREE.Vector3(0, 0, 1e9) } };
     m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, this.tu); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vT; varying vec3 vWT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvT=uv; vWT=position;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-        varying vec2 vT; varying vec3 vWT; uniform sampler2D uNoise,tG,tD,tS,tP,tN; uniform float uGreen,uUrb,uWetT,uReal;
+        varying vec2 vT; varying vec3 vWT; uniform sampler2D uNoise,tG,tD,tS,tP,tN,tC,uMask; uniform float uGreen,uUrb,uWetT,uReal; uniform vec3 uMaskAt;
         vec3 two(sampler2D t,vec2 p,float f){ return mix(texture2D(t,p*.31).rgb,texture2D(t,mat2(.8,-.6,.6,.8)*p*.061).rgb,mix(.35,.85,f)); }`).replace('#include <color_fragment>', `
         float far=smoothstep(15.,110.,length(vWT)); vec4 a=texture2D(uNoise,vT*.0045), b=texture2D(uNoise,vT*.031), c=texture2D(uNoise,vT*.27);
         vec3 grn=two(tG,vT,far)*mix(vec3(.50,.78,.55),vec3(.72,1.05,.70),b.r), dry=two(tD,vT,far)*vec3(.60,.60,.55), soil=two(tS,vT,far)*vec3(.92,.80,.66);
         float w=clamp((uGreen+(a.r-.5)*1.1+(b.g-.5)*.9+(c.r-.5)*.5-.5)*2.4+.5,0.,1.); vec3 g=mix(dry,grn,w); g=mix(g,soil,smoothstep(.56,.70,b.b*.7+c.g*.3)*.85);
         g*=.72+.5*c.b*mix(1.,b.a*1.4,.5); g*=mix(1.,.80,smoothstep(.5,.75,texture2D(uNoise,vT*.012).b)); // scrub seen from afar
-        vec3 pv=texture2D(tP,vT*.7).rgb*1.9*(.8+.3*b.r); float tw=uUrb*mix(1.,.9*smoothstep(.50,.56,texture2D(uNoise,vT*.0071).g*.6+b.g*.4),uReal); g=mix(g,pv,tw); diffuseColor.rgb=g*(1.-.38*uWetT);`)
+        vec3 pv=texture2D(tP,vT*.7).rgb*1.9*(.8+.3*b.r); if(uReal<.5) g=mix(g,pv,uUrb);
+        else { // real ground: parks and fields where the map has them, paving along the houses, and between them plots with clean edges
+          vec2 mu=(vT-uMaskAt.xy)/uMaskAt.z+.5; vec2 mk=(mu.x>.0&&mu.y>.0&&mu.x<1.&&mu.y<1.)?texture2D(uMask,mu).rg:vec2(0.); float park=smoothstep(.35,.65,mk.r), apron=smoothstep(.45,.55,mk.g+(c.r-.5)*.1)*uUrb;
+          vec3 lawn=mix(grn,dry,clamp(.30-.25*uGreen+(b.r-.5)*.5,0.,.6))*(.80+.4*c.b); g=mix(g,lawn,park);
+          vec2 q=mat2(.956,.292,-.292,.956)*vT/vec2(15.,22.), id=floor(q), fr=(.5-abs(fract(q)-.5))*vec2(15.,22.); float kind=fract(sin(dot(id,vec2(127.1,311.7)))*43758.5453), ed=min(fr.x,fr.y), aw=max(fwidth(vT.x)+fwidth(vT.y),.02);
+          vec3 yard=kind<.34?pv:kind<.58?texture2D(tC,vT*.23).rgb*(.62+.25*b.g):mix(lawn,g,.35); float hard=1.-step(.58,kind); yard=mix(yard,vec3(.50,.49,.46)*(.8+.3*c.g),smoothstep(.16+aw,.16,ed)*(1.-far)*step(.34,kind+.34*hard)*.8); yard*=mix(1.,.86,smoothstep(1.1,.2,ed)*(1.-hard));
+          g=mix(g,yard,uUrb*(1.-park)); g=mix(g,pv*.96,apron*(1.-park*.5)); }
+ diffuseColor.rgb=g*(1.-.38*uWetT);`)
         .replace('#include <normal_fragment_maps>', `vec2 gn=texture2D(tN,vT*.31).rg-.5; gn+=(texture2D(uNoise,vT*.09).rg-.5)*.9; normal=normalize(normal+(viewMatrix*vec4(gn.x,0.,gn.y,0.)).xyz*mix(1.1,.45,far)*(1.-.7*uUrb));`); };
     const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; this.group.add(mesh); return { mesh, rows, cols, side };
   }

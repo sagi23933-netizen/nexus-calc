@@ -42,7 +42,6 @@ class CarSurface(private val car: CarContext) : SurfaceCallback {
     override fun onClick(x: Float, y: Float) { engine?.nextCamera() }
 
     fun nextCamera() { engine?.nextCamera() }
-    fun resetTrip() { engine?.resetTrip() }
     fun permissionsChanged() { telemetry?.refresh() }
     fun release() {
         telemetry?.stop(); telemetry = null; engine?.destroy(); engine = null
