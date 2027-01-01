@@ -16,6 +16,7 @@ export const store = {
 const LETTERS = { he: ['קראטוןםפ', 'שדגכעיחלךף', 'זסבהנמצתץ'], en: ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'] };
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
 const put = (e, v) => { if (e.textContent !== v) e.textContent = v; };
+const name = (e, v) => { if (e.getAttribute('aria-label') !== v) e.setAttribute('aria-label', v); };
 
 const X = 'M6 6 18 18M18 6 6 18', BACK = 'M9 5 16 12 9 19';
 /** Everything around the map: where to, which way, the next turn, and how the screen is divided. */
@@ -105,7 +106,7 @@ export class Drive {
     const ln = (v.lanes ?? []).map((l) => `${l.go ?? ''}${l.dirs.join()}`).join('|'); if (ln !== this.lanes) { this.lanes = ln; const D = { STRAIGHT: ['straight', 'right'], SLIGHT_RIGHT: ['bear', 'right'], RIGHT: ['turn', 'right'], SHARP_RIGHT: ['sharp', 'right'], RIGHT_U_TURN: ['uturn', 'right'], SLIGHT_LEFT: ['bear', 'left'], LEFT: ['turn', 'left'], SHARP_LEFT: ['sharp', 'left'], LEFT_U_TURN: ['uturn', 'left'] }; $('tLanes').replaceChildren(...(v.lanes ?? []).map((l) => { const s = el('span', l.go ? 'on' : ''), d = D[l.go ?? l.dirs[0]] ?? D.STRAIGHT; s.innerHTML = tight({ icon: d[0], side: d[1] }); return s; })); } $('tLanes').hidden = !v.lanes?.length || !v.lanes.some((l) => l.go);
   }
   update() {
-    if (this.W) this.#free(); const { nav } = this, v = nav.view, on = nav.on && !!v; document.body.classList.toggle('guiding', on); $('turn').hidden = $('eta').hidden = !on; put($('viewBtn').lastElementChild, this.city.want ? 'חזרה לרכב' : on ? 'כל המסלול' : 'מלמעלה'); const tab = !$('menu').hidden ? 2 : this.city.want ? 1 : 0; if (tab !== this.tab) { this.tab = tab; $('dock').style.setProperty('--i', tab); ['goBtn', 'viewBtn', 'menuBtn'].forEach((k, i) => $(k).classList.toggle('on', i === tab)); } document.body.classList.toggle('in-city', !!this.city.want); if (on !== this.wasOn) { this.wasOn = on; this.#room(); } put($('goBtn').lastElementChild, on ? 'עצירה בדרך' : 'לאן נוסעים?'); if (!on) { this.last = ''; return; }
+    if (this.W) this.#free(); const { nav } = this, v = nav.view, on = nav.on && !!v; document.body.classList.toggle('guiding', on); $('turn').hidden = $('eta').hidden = !on; name($('viewBtn'), this.city.want ? 'חזרה לרכב' : on ? 'כל המסלול' : 'מלמעלה'); const tab = !$('menu').hidden ? 2 : this.city.want ? 1 : 0; if (tab !== this.tab) { this.tab = tab; $('dock').style.setProperty('--i', tab); ['goBtn', 'viewBtn', 'menuBtn'].forEach((k, i) => $(k).classList.toggle('on', i === tab)); } document.body.classList.toggle('in-city', !!this.city.want); if (on !== this.wasOn) { this.wasOn = on; this.#room(); } name($('goBtn'), on ? 'עצירה בדרך' : 'לאן נוסעים?'); if (!on) { this.last = ''; return; }
     const m = move(v.next), id = `${v.next.code}${v.next.at}${v.then?.at ?? ''}`, { turn } = this.p, words = () => {
       const v = nav.view; if (!v) return; const m = move(v.next); $('tIcon').innerHTML = tight(m); $('tThen').hidden = !v.then; if (v.then) $('tThenIcon').innerHTML = tight(move(v.then)); this.#turn(v, m);
     }; if (id !== this.last) { const first = !this.last; this.last = id; if (first) words(); else turn.flip(words); } else if (!turn.turning) this.#turn(v, m);
