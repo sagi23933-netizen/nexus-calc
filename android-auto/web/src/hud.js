@@ -24,7 +24,7 @@ export class Hud {
   constructor() { this.timer = null; this.kind = ''; }
   /** time: Israel's wall clock; day: is the sun up; lamp: metres to the next traffic light. */
   update(w, time, day, lamp = null) {
-    const kmh = Math.round(w.show * 3.6), lim = w.road?.limit, over = lim && kmh > lim + 3; set('speed', String(kmh)); document.body.classList.toggle('over', !!over); this.#limit(lim); set('hm', time.text);
+    const kmh = Math.round(w.show * 3.6), lim = w.road?.limit, over = lim && kmh > lim + 3; set('speed', String(kmh)); document.body.classList.toggle('over', !!over); document.body.classList.toggle('fast', kmh > 99); this.#limit(lim); set('hm', time.text);
     // The weather stands beside the time only once it has really been measured.
     const we = w.weather, live = !!we.live && we.temp != null, kind = live ? skyKind(we.code, day) : ''; if (kind !== this.kind) { this.kind = kind; $('wIcon').innerHTML = kind ? skyPicture(kind) : ''; $('wIcon').setAttribute('aria-label', kind ? weatherName(we.code) : ''); } set('deg', live ? `${Math.round(we.temp)}°C` : '');
     const e = $('lamp'), on = lamp != null && lamp < (e.classList.contains('on') ? 195 : 170); e.classList.toggle('on', on); if (on) { const m = metres(lamp), q = e.lastElementChild; if (q.textContent !== m) q.textContent = m; }

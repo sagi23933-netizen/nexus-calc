@@ -2,7 +2,7 @@ import { plain } from './gov.js';
 import { mx, my } from './streets.js';
 import { nameOf, nearby, plugs, search } from './tomtom.js';
 import { km, mins, move } from './nav.js';
-import { svg } from './icons.js';
+import { svg, tight } from './icons.js';
 import { project } from './geo.js';
 import { israelTime } from './sun.js';
 import { reason } from './status.js';
@@ -50,7 +50,7 @@ export class Drive {
   }
   /** The part of the picture that no panel covers. */
   #free() {
-    const { W, H, g, insets: I } = this, tall = H > W, side = Math.min(W, Math.max(330, g * 92) + g * 3.6 + I.l), { open } = this; this.city.open2 = (this.planning || open) && !tall; document.documentElement.style.setProperty('--cx', this.city.open2 ? `${(side + W - I.r) / 2 - I.l}px` : '50%'); this.city.region = this.planning ? (tall ? [I.t + 8, 0, H * 0.54, 0] : [I.t + 8, I.r, I.b + 8, side]) : open && !tall ? [I.t + 8, I.r, I.b + 8, side] : tall ? [I.t + g * (this.nav.on ? 46 : 24), I.r, I.b + g * (this.nav.on ? 31 : 17), I.l] : [I.t + g * 24, I.r, I.b + 8, I.l + g * 50];
+    const { W, H, g, insets: I } = this, tall = H > W, side = Math.min(W, Math.max(330, g * 92) + g * 3.6 + I.l), { open } = this; this.city.open2 = (this.planning || open) && !tall; document.documentElement.style.setProperty('--cx', this.city.open2 ? `${(side + W - I.r) / 2 - I.l}px` : '50%'); this.city.region = this.planning ? (tall ? [I.t + 8, 0, H * 0.54, 0] : [I.t + 8, I.r, I.b + 8, side]) : open && !tall ? [I.t + 8, I.r, I.b + 8, side] : tall ? [I.t + g * (this.nav.on ? 51 : 19), I.r, I.b + g * (this.nav.on ? 31 : 17), I.l] : [I.t + g * 24, I.r, I.b + 8, I.l + g * 50];
   }
   #room() { if (this.W) this.layout(this.W, this.H); }
 
@@ -102,14 +102,14 @@ export class Drive {
   steps() { const v = this.nav.view; if (!v) return; $('stepsList').replaceChildren(...v.steps.slice(0, 40).map((s, i) => { const m = move(s), li = el('li'), a = el('span', 'a'); a.innerHTML = svg(m, '1.7em'); const t = el('span', 't'); t.append(el('b', '', m.text), el('small', '', s.street || s.sign || s.roads[0] || '')); li.append(a, t, el('i', '', km(s.at - this.nav.s))); if ($('steps').hidden) li.style.setProperty('--n', i); else li.style.animation = 'none'; return li; })); $('steps').hidden = false; }
   #turn(v, m) {
     put($('tDist'), v.off ? 'מחשב מסלול' : v.dist < 18 ? 'עכשיו' : km(v.dist)); put($('tText'), v.next.street || v.next.sign || (v.next.roads?.[0] ? `כביש ${v.next.roads[0]}` : m.text)); put($('tExit'), v.next.exit ? `יציאה ${v.next.exit}` : m.exit ? `יציאה ${m.exit} בכיכר` : '');
-    const ln = (v.lanes ?? []).map((l) => `${l.go ?? ''}${l.dirs.join()}`).join('|'); if (ln !== this.lanes) { this.lanes = ln; const D = { STRAIGHT: ['straight', 'right'], SLIGHT_RIGHT: ['bear', 'right'], RIGHT: ['turn', 'right'], SHARP_RIGHT: ['sharp', 'right'], RIGHT_U_TURN: ['uturn', 'right'], SLIGHT_LEFT: ['bear', 'left'], LEFT: ['turn', 'left'], SHARP_LEFT: ['sharp', 'left'], LEFT_U_TURN: ['uturn', 'left'] }; $('tLanes').replaceChildren(...(v.lanes ?? []).map((l) => { const s = el('span', l.go ? 'on' : ''), d = D[l.go ?? l.dirs[0]] ?? D.STRAIGHT; s.innerHTML = svg({ icon: d[0], side: d[1] }); return s; })); } $('tLanes').hidden = !v.lanes?.length || !v.lanes.some((l) => l.go);
+    const ln = (v.lanes ?? []).map((l) => `${l.go ?? ''}${l.dirs.join()}`).join('|'); if (ln !== this.lanes) { this.lanes = ln; const D = { STRAIGHT: ['straight', 'right'], SLIGHT_RIGHT: ['bear', 'right'], RIGHT: ['turn', 'right'], SHARP_RIGHT: ['sharp', 'right'], RIGHT_U_TURN: ['uturn', 'right'], SLIGHT_LEFT: ['bear', 'left'], LEFT: ['turn', 'left'], SHARP_LEFT: ['sharp', 'left'], LEFT_U_TURN: ['uturn', 'left'] }; $('tLanes').replaceChildren(...(v.lanes ?? []).map((l) => { const s = el('span', l.go ? 'on' : ''), d = D[l.go ?? l.dirs[0]] ?? D.STRAIGHT; s.innerHTML = tight({ icon: d[0], side: d[1] }); return s; })); } $('tLanes').hidden = !v.lanes?.length || !v.lanes.some((l) => l.go);
   }
   update() {
     if (this.W) this.#free(); const { nav } = this, v = nav.view, on = nav.on && !!v; document.body.classList.toggle('guiding', on); $('turn').hidden = $('eta').hidden = !on; put($('viewBtn').lastElementChild, this.city.want ? 'חזרה לרכב' : on ? 'כל המסלול' : 'מלמעלה'); const tab = !$('menu').hidden ? 2 : this.city.want ? 1 : 0; if (tab !== this.tab) { this.tab = tab; $('dock').style.setProperty('--i', tab); ['goBtn', 'viewBtn', 'menuBtn'].forEach((k, i) => $(k).classList.toggle('on', i === tab)); } document.body.classList.toggle('in-city', !!this.city.want); if (on !== this.wasOn) { this.wasOn = on; this.#room(); } put($('goBtn').lastElementChild, on ? 'עצירה בדרך' : 'לאן נוסעים?'); if (!on) { this.last = ''; return; }
     const m = move(v.next), id = `${v.next.code}${v.next.at}${v.then?.at ?? ''}`, { turn } = this.p, words = () => {
-      const v = nav.view; if (!v) return; const m = move(v.next); $('tIcon').innerHTML = svg(m); $('tThen').hidden = !v.then; if (v.then) $('tThenIcon').innerHTML = svg(move(v.then)); this.#turn(v, m);
+      const v = nav.view; if (!v) return; const m = move(v.next); $('tIcon').innerHTML = tight(m); $('tThen').hidden = !v.then; if (v.then) $('tThenIcon').innerHTML = tight(move(v.then)); this.#turn(v, m);
     }; if (id !== this.last) { const first = !this.last; this.last = id; if (first) words(); else turn.flip(words); } else if (!turn.turning) this.#turn(v, m);
-    const low = $('tLanes').hidden; $('tThen').classList.toggle('alone', low); document.documentElement.style.setProperty('--lanes', low && $('tThen').hidden ? 23 : 30); put($('eTime'), israelTime(v.eta).text); put($('eLeft'), `${mins(v.time)} · ${km(v.left)}`); const d = $('eDelay'); put(d, v.jam ? `${v.jam.kind === 'ROAD_WORK' ? 'עבודות' : v.jam.kind === 'ROAD_CLOSURE' ? 'כביש חסום' : 'פקק'} ${v.jam.dist > 100 ? `בעוד ${km(v.jam.dist)}` : mins(v.jam.delay)}` : 'הדרך פנויה'); d.className = v.jam ? (v.jam.delay > 300 ? 'bad' : 'wait') : 'ok';
+    const low = $('tLanes').hidden; $('tThen').classList.toggle('alone', low); put($('eTime'), israelTime(v.eta).text); put($('eLeft'), `${mins(v.time)} · ${km(v.left)}`); const d = $('eDelay'); put(d, v.jam ? `${v.jam.kind === 'ROAD_WORK' ? 'עבודות' : v.jam.kind === 'ROAD_CLOSURE' ? 'כביש חסום' : 'פקק'} ${v.jam.dist > 100 ? `בעוד ${km(v.jam.dist)}` : mins(v.jam.delay)}` : 'הדרך פנויה'); d.className = v.jam ? (v.jam.delay > 300 ? 'bad' : 'wait') : 'ok';
     if (!$('steps').hidden && performance.now() - (this.st ?? 0) > 2000) { this.st = performance.now(); this.steps(); }
   }
 }

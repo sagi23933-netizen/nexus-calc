@@ -8,4 +8,7 @@ export function arrow({ icon, side, turn }) {
   return { d: cache.get(k), flip: false };
 }
 export function svg(m, size = '1em') { const a = arrow(m); return `<svg viewBox="0 0 24 24" width="${size}" height="${size}" fill="none" stroke="currentColor" stroke-width="2.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${a.flip ? ' style="transform:scaleX(-1)"' : ''}><path d="${a.d}"/></svg>`; }
+/** The same arrow without the empty space around it, so that it stands exactly on the lines of the screen; its height is set by the style sheet. */
+const EDGE = { straight: [5.15, 18.85], turn: [5.65, 19.65], bear: [6.65, 18.65], sharp: [5.65, 18.35], uturn: [2.45, 18.35] };
+export function tight(m) { const a = arrow(m), [x, r] = EDGE[m.icon] ?? [2, 22]; return `<svg viewBox="${x} 2.8 ${(r - x).toFixed(2)} 19.6" fill="none" stroke="currentColor" stroke-width="2.700" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"${a.flip ? ' style="transform:scaleX(-1)"' : ''}><path d="${a.d}"/></svg>`; }
 export function paint(c, m, x, y, size) { const a = arrow(m); c.save(); c.translate(x, y); c.scale((size / 24) * (a.flip ? -1 : 1), size / 24); c.translate(-12, -12); c.lineWidth = 2.7; c.lineCap = c.lineJoin = 'round'; c.stroke(new Path2D(a.d)); c.restore(); }
