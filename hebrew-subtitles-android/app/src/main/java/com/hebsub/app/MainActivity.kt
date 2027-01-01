@@ -65,6 +65,11 @@ class MainActivity : AppCompatActivity() {
             }
         })
         playerView.player = player
+        // Keep the subtitle on the picture itself rather than in the black bars around it.
+        val picture = playerView.findViewById<View>(androidx.media3.ui.R.id.exo_content_frame)
+        picture.addOnLayoutChangeListener { _, _, _, _, bottom, _, _, _, _ ->
+            subtitle.translationY = (bottom - playerView.height).toFloat()
+        }
 
         findViewById<View>(R.id.pick).setOnClickListener { picker.launch(arrayOf("video/*")) }
         findViewById<View>(R.id.stop).setOnClickListener { WorkService.stop(this) }
@@ -167,6 +172,7 @@ class MainActivity : AppCompatActivity() {
     private fun applyOrientation(c: Configuration) {
         val wide = c.orientation == Configuration.ORIENTATION_LANDSCAPE && project != null
         findViewById<View>(R.id.controls).isVisible = !wide
+        subtitle.textSize = if (wide) 20f else 15f
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         if (wide) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
     }
