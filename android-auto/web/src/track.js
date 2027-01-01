@@ -4,7 +4,7 @@ import { clamp } from './util.js';
 export class Track {
   constructor() { this.here = null; this.last = null; this.cx = this.cy = 0; }
   update(w, dt) {
-    const p = w.pos; if (!p) { this.here = null; return null; } if (w.source === 'sim' || !this.here) { this.cx = this.cy = 0; this.last = p; return (this.here = { lat: p.lat, lon: p.lon, heading: p.heading ?? 0, moved: w.source === 'sim' || !!p.heading }); }
+    const p = w.pos; if (!p) { this.here = null; return null; } if (!this.here) { this.cx = this.cy = 0; this.last = p; const s = w.saved, same = !!s && Math.hypot(...project(p.lat, p.lon, s)) < 120; return (this.here = { lat: p.lat, lon: p.lon, heading: p.heading || (same ? s.heading : 0), moved: !!p.heading || same }); } // parked where it was left: it still faces the same way
     const h = this.here, v = w.show, fix = p.lat !== this.last.lat || p.lon !== this.last.lon; if (v > 2) { const d = (((p.heading ?? h.heading) - h.heading + 540) % 360) - 180; h.heading = (h.heading + ((w.yaw || 0) * dt * 180) / Math.PI + d * (1 - Math.exp(-2.5 * dt)) + 360) % 360; }
     const r = (h.heading * Math.PI) / 180; let dx = Math.sin(r) * v * dt, dy = Math.cos(r) * v * dt;
     if (fix) { this.last = p; const [x, y] = project(p.lat, p.lon, h), lead = v * 0.3; this.cx = x + Math.sin(r) * lead; this.cy = y + Math.cos(r) * lead; if (Math.hypot(this.cx, this.cy) > 80 + v * 2) { dx = this.cx; dy = this.cy; this.cx = this.cy = 0; h.heading = p.heading ?? h.heading; } }

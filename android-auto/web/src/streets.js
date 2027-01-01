@@ -1,6 +1,7 @@
 import { PbfReader } from 'pbf';
 import { classifyRings, VectorTile } from '@mapbox/vector-tile';
 import { getJson } from './net.js';
+import { finish, work } from './work.js';
 
 const SRC = 'https://tiles.openfreemap.org/planet', R = Math.PI / 180;
 /** Web Mercator, as a fraction of the world. */
@@ -26,19 +27,20 @@ export class Streets {
   async #load(z, x, y, k) {
     this.url ??= getJson(SRC).then((j) => j.tiles[0]).catch((e) => { this.url = null; throw e; }); const u = (await this.url).replace('{z}', z).replace('{x}', x).replace('{y}', y);
     const r = await fetch(u, { signal: AbortSignal.timeout(20000) }); if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
-    const t = this.tiles.get(k); if (t) t.data = decode(new Uint8Array(await r.arrayBuffer()), z, x, y);
+    const t = this.tiles.get(k), buf = new Uint8Array(await r.arrayBuffer()); if (t) await new Promise((ok, no) => work.add(`read ${k}`, (function* () { try { t.data = yield* read(buf, z, x, y); ok(); } catch (e) { no(e); } })(), z === 14 ? 0 : 1));
   }
 }
 /** Geometry stays in tile units (0..extent); k turns them into a fraction of the world. */
-export function decode(buf, z, x, y) {
+export const decode = (...a) => finish(read(...a));
+function* read(buf, z, x, y) {
   const v = new VectorTile(new PbfReader(buf)), out = { z, x, y, roads: [], rails: [], buildings: [], water: [], rivers: [], green: [], names: [], places: [], k: 1 / 4096 / 2 ** z, extent: 4096 };
-  const each = (layer, f) => { const l = v.layers[layer]; if (!l) return; out.k = 1 / l.extent / 2 ** z; out.extent = l.extent; for (let i = 0; i < l.length; i++) { const q = l.feature(i); f(q.properties, q); } };
+  const each = function* (layer, f) { const l = v.layers[layer]; if (!l) return; out.k = 1 / l.extent / 2 ** z; out.extent = l.extent; for (let i = 0; i < l.length; i++) { const q = l.feature(i); f(q.properties, q); if (i % 12 === 11) yield; } };
   const name = (p) => p['name:he'] ?? p['name:latin_he'] ?? p.name ?? p['name:latin'] ?? '';
-  each('transportation', (p, q) => { if (p.class === 'rail' || p.class === 'transit') { out.rails.push(...q.loadGeometry()); return; } const rank = RANK[p.class]; if (rank === undefined) return; for (const g of q.loadGeometry()) if (g.length > 1) out.roads.push({ rank, ramp: !!p.ramp, one: p.oneway ?? 0, tunnel: p.brunnel === 'tunnel', bridge: p.brunnel === 'bridge', g }); });
-  each('building', (p, q) => { if (p.hide_3d) return; const h = p.render_height ?? 6; for (const [g] of classifyRings(q.loadGeometry())) if (g.length > 3) out.buildings.push({ h, h0: p.render_min_height ?? 0, g }); });
-  each('water', (p, q) => { if (p.brunnel !== 'tunnel') out.water.push(...q.loadGeometry()); }); each('waterway', (p, q) => { if (p.brunnel !== 'tunnel') out.rivers.push(...q.loadGeometry()); });
-  each('landcover', (p, q) => { if (/wood|grass|farmland/.test(p.class)) out.green.push(...q.loadGeometry()); }); each('park', (p, q) => { if (q.type === 3) out.green.push(...q.loadGeometry()); });
-  each('transportation_name', (p, q) => { const t = name(p); if (!t && !p.ref) return; const rank = RANK[p.class] ?? 6; for (const g of q.loadGeometry()) if (g.length > 1) out.names.push({ t, ref: p.ref ?? '', rank, g }); });
-  each('place', (p, q) => { const t = name(p); if (t) out.places.push({ t, rank: { city: 0, town: 1, village: 2, suburb: 3, neighbourhood: 4 }[p.class] ?? 5, p: q.loadGeometry()[0][0] }); });
+  yield* each('transportation', (p, q) => { if (p.class === 'rail' || p.class === 'transit') { out.rails.push(...q.loadGeometry()); return; } const rank = RANK[p.class]; if (rank === undefined) return; for (const g of q.loadGeometry()) if (g.length > 1) out.roads.push({ rank, ramp: !!p.ramp, one: p.oneway ?? 0, tunnel: p.brunnel === 'tunnel', bridge: p.brunnel === 'bridge', g }); });
+  yield* each('building', (p, q) => { if (p.hide_3d) return; const h = p.render_height ?? 6; for (const [g] of classifyRings(q.loadGeometry())) if (g.length > 3) out.buildings.push({ h, h0: p.render_min_height ?? 0, g }); });
+  yield* each('water', (p, q) => { if (p.brunnel !== 'tunnel') out.water.push(...q.loadGeometry()); }); yield* each('waterway', (p, q) => { if (p.brunnel !== 'tunnel') out.rivers.push(...q.loadGeometry()); });
+  yield* each('landcover', (p, q) => { if (/wood|grass|farmland/.test(p.class)) out.green.push(...q.loadGeometry()); }); yield* each('park', (p, q) => { if (q.type === 3) out.green.push(...q.loadGeometry()); });
+  yield* each('transportation_name', (p, q) => { const t = name(p); if (!t && !p.ref) return; const rank = RANK[p.class] ?? 6; for (const g of q.loadGeometry()) if (g.length > 1) out.names.push({ t, ref: p.ref ?? '', rank, g }); });
+  yield* each('place', (p, q) => { const t = name(p); if (t) out.places.push({ t, rank: { city: 0, town: 1, village: 2, suburb: 3, neighbourhood: 4 }[p.class] ?? 5, p: q.loadGeometry()[0][0] }); });
   return out;
 }

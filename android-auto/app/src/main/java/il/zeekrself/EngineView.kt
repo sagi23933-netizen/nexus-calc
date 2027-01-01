@@ -23,6 +23,8 @@ class EngineView(context: Context, private val mode: String = "") : FrameLayout(
     private var web: WebView? = null
     private var ready = false
     private var crashes = 0
+    private var voice: Voice? = null
+    private var told = false
     private val sticky = JSONObject() // settings that a restarted engine needs again
 
     init { setBackgroundColor(Color.BLACK); create() }
@@ -45,7 +47,11 @@ class EngineView(context: Context, private val mode: String = "") : FrameLayout(
             w.loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/web/index.html$mode")
         }
     }
-    private inner class Host { @JavascriptInterface fun ready() { post { ready = true; run("engine.push($sticky)") } } }
+    private inner class Host {
+        @JavascriptInterface fun ready() { post { ready = true; run("engine.push($sticky)") } }
+        @JavascriptInterface fun speak(text: String) { post { if (web != null) (voice ?: Voice(context) { mute() }.also { voice = it }).say(text.take(300)) } }
+    }
+    private fun mute() { if (!told) { told = true; run("engine.toast('אין קול בעברית בטלפון. אפשר להתקין אותו בהגדרות, המרת טקסט לדיבור')") } }
 
     private fun run(js: String) { if (ready) web?.evaluateJavascript(js, null) }
     fun push(j: JSONObject) = run("engine.push($j)")
@@ -56,9 +62,11 @@ class EngineView(context: Context, private val mode: String = "") : FrameLayout(
         sticky.put("insets", JSONObject().put("l", (r.left / k).toDouble()).put("t", (r.top / k).toDouble()).put("r", ((width - r.right) / k).toDouble()).put("b", ((height - r.bottom) / k).toDouble()))
         run("engine.push($sticky)")
     }
+    /** Closes an open panel. [done] hears false when there was nothing to close. */
+    fun back(done: (Boolean) -> Unit) { val w = web; if (!ready || w == null) done(false) else w.evaluateJavascript("engine.back()") { done(it == "true") } }
     fun nextCamera() = run("engine.camera()")
     fun resetTrip() = run("engine.resetTrip()")
     fun pause() { web?.onPause() }
     fun resume() { web?.onResume() }
-    fun destroy() { ready = false; removeAllViews(); web?.destroy(); web = null }
+    fun destroy() { ready = false; voice?.close(); voice = null; removeAllViews(); web?.destroy(); web = null }
 }

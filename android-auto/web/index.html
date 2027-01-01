@@ -6,7 +6,7 @@
 <title>Zeekr Self</title>
 </head>
 <body>
-<div id="load"><b>ZEEKR SELF</b><i></i></div><canvas id="view"></canvas><canvas id="map"></canvas>
+<div id="load"><b>ZEEKR SELF</b><i></i></div><canvas id="view"></canvas><canvas id="map"></canvas><div id="src" dir="ltr">© OpenStreetMap · OpenMapTiles · TomTom</div>
 <div id="hud">
   <div class="tl"><div id="road"></div><div class="line"><span id="tstate"></span><span id="tinfo"></span></div></div>
   <div class="tr"><div id="clock"></div><div id="wx"></div></div>
@@ -15,10 +15,9 @@
 </div>
 <div id="nav">
   <button id="turn" type="button" aria-label="רשימת הפניות" hidden><span id="tIcon"></span><span class="t"><b id="tDist"></b><span id="tText"></span><small id="tExit"></small></span><span id="tThen"><small>ואז</small><span id="tThenIcon"></span></span><span id="tLanes"></span></button>
-  <div id="tools"><button id="inBtn" type="button" aria-label="הגדל מפה">+</button><button id="outBtn" type="button" aria-label="הקטן מפה">−</button></div>
   <div id="foot">
     <div id="eta" hidden><div><b id="eTime"></b><span id="eLeft"></span><span id="eDelay"></span></div><button id="endBtn" type="button">סיים</button></div>
-    <div class="row" id="dock"><button id="goBtn" type="button">לאן נוסעים?</button><button id="hereBtn" type="button" hidden>חזור למיקום</button><button id="overBtn" type="button" hidden>כל המסלול</button><button id="viewBtn" type="button">תצוגה</button><button id="menuBtn" type="button">תפריט</button></div>
+    <div class="row" id="dock"><button id="goBtn" type="button">לאן נוסעים?</button><button id="viewBtn" type="button">מלמעלה</button><button id="menuBtn" type="button">תפריט</button></div>
   </div>
 </div>
 <section id="go" class="panel" aria-label="יעד" hidden>
@@ -35,14 +34,12 @@
   <header><h1>Zeekr Self</h1><button id="menuX" type="button">סגור</button></header>
   <h2>נתונים בזמן אמת</h2>
   <ul id="live"><li><span>מהירות</span><b></b></li><li><span>מזג אוויר</span><b></b></li><li><span>עומס TomTom</span><b></b></li><li><span>כביש</span><b></b></li><li><span>מפה</span><b></b></li></ul>
-  <h2>מסך</h2>
-  <div class="seg" data-k="layout"><button type="button" data-v="split" aria-pressed="true">עולם ומפה</button><button type="button" data-v="world">עולם מלא</button><button type="button" data-v="map">מפה מלאה</button></div>
   <h2>ניווט</h2>
   <div class="seg" data-k="voice"><button type="button" data-v="on" aria-pressed="true">קול פועל</button><button type="button" data-v="off">בלי קול</button></div>
   <div class="seg" data-k="tolls"><button type="button" data-v="on" aria-pressed="true">מותר כביש אגרה</button><button type="button" data-v="off">בלי כביש אגרה</button></div>
   <div class="seg" data-k="motorways"><button type="button" data-v="on" aria-pressed="true">מותר כביש מהיר</button><button type="button" data-v="off">בלי כביש מהיר</button></div>
   <h2>מצלמה</h2>
-  <div class="seg" data-k="camera"><button type="button" data-v="chase" aria-pressed="true">מאחור</button><button type="button" data-v="above">מעל הרכב</button><button type="button" data-v="low">נמוכה</button><button type="button" data-v="front">מלפנים</button><button type="button" data-v="top">ממעוף ציפור</button></div>
+  <div class="seg" data-k="camera"><button type="button" data-v="above" aria-pressed="true">מעל הרכב</button><button type="button" data-v="chase">מאחור</button><button type="button" data-v="low">נמוכה</button><button type="button" data-v="front">מלפנים</button><button type="button" data-v="top">ממעוף ציפור</button></div>
   <h2>איכות תמונה</h2>
   <div class="seg" data-k="quality"><button type="button" data-v="auto" aria-pressed="true">אוטומטית</button><button type="button" data-v="4">מהירה</button><button type="button" data-v="2">מאוזנת</button><button type="button" data-v="0">מרבית</button></div>
   <p id="rate"></p>

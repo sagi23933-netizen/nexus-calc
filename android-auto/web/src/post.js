@@ -36,8 +36,9 @@ export class Post {
     if (this.rt.samples !== samples) { this.rt.dispose(); this.rt.samples = samples; } this.rt.setSize(w, h); this.u.uPx.value.set(1 / w, 1 / h); this.u.uAsp.value = w / h;
     this.mips.forEach((m, i) => m.setSize(Math.max(2, w >> (i + 2)), Math.max(2, h >> (i + 2))));
   }
-  render(scene, camera) {
-    const { r, mips, down, up } = this; r.setRenderTarget(this.rt); r.render(scene, camera); const auto = r.autoClear; r.autoClear = false;
+  /** `over` is a second scene that lies on the first one; scene may be null when it covers everything. */
+  render(scene, camera, over) {
+    const { r, mips, down, up } = this, auto = r.autoClear; r.setRenderTarget(this.rt); if (scene) r.render(scene, camera); r.autoClear = false; if (over) { if (scene) r.clearDepth(); else r.clear(); r.render(over, camera); }
     let src = this.rt; mips.forEach((m, i) => { const u = down.material.uniforms; u.t.value = src.texture; u.px.value.set(1 / src.width, 1 / src.height); u.th.value = i ? -1 : this.threshold; r.setRenderTarget(m); down.render(r); src = m; });
     for (let i = STEPS - 1; i > 0; i--) { const u = up.material.uniforms; u.t.value = mips[i].texture; u.px.value.set(1 / mips[i].width, 1 / mips[i].height); u.k.value = 0.85; r.setRenderTarget(mips[i - 1]); up.render(r); }
     r.setRenderTarget(null); this.lens.render(r); r.autoClear = auto;

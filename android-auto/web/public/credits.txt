@@ -3,8 +3,9 @@ Zeekr Self אינה קשורה לחברת Zeekr ואינה מאושרת על י�
 
 נתונים
 מזג אוויר: Open-Meteo.com (CC BY 4.0), MET Norway (CC BY 4.0)
-כבישים: OpenStreetMap contributors (ODbL)
-עומס: TomTom (כשמוזן מפתח)
+כבישים, בניינים ושמות: © OpenStreetMap contributors (ODbL)
+אריחי המפה: OpenFreeMap © OpenMapTiles
+ניווט, חיפוש ועומס: © TomTom
 
 מודלים תלת־ממדיים, CC BY 4.0, הותאמו לאפליקציה
 2015 Hyundai Tucson: razor24
@@ -18,7 +19,6 @@ Date Palm, Pine Tree: evolveduk
 Realistic Tree Vol.1, Vol.2: aliyeredon
 Real Bush: marblesstudio
 Bush: yaKashif
-Buildings: aitortilla01
 https://creativecommons.org/licenses/by/4.0/
 
 טקסטורות ושמיים, CC0: Poly Haven, ambientCG

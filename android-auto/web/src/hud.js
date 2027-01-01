@@ -11,7 +11,7 @@ export class Hud {
   update(dt, w, time, seen) {
     const kmh = Math.round(w.show * 3.6), lim = w.road?.limit, over = lim && kmh > lim + 3; set('speed', String(kmh)); document.body.classList.toggle('over', !!over); $('limit').hidden = !lim; if (lim) set('limit', String(lim));
     const pw = clamp(w.accel / 3.2, -1, 1); this.p = damp(this.p, Math.abs(pw) < 0.03 ? 0 : pw, 7, dt); $('pow').style.transform = `scaleX(${Math.max(0, this.p)})`; $('reg').style.transform = `scaleX(${Math.max(0, -this.p)})`;
-    const [lt, lc] = trafficLevel(w.traffic); set('road', w.road?.ref && w.road?.name ? `${w.road.ref} · ${w.road.name}` : w.road?.name || w.road?.ref || (w.pos ? (w.road ? 'כביש ללא שם' : 'מאתר את הכביש שלך') : 'מחפש מיקום'));
+    const [lt, lc] = trafficLevel(w.traffic); set('road', w.perm === false ? 'אין הרשאת מיקום' : w.stale ? 'המקום האחרון, מחפש לוויינים' : w.road?.ref && w.road?.name ? `${w.road.ref} · ${w.road.name}` : w.road?.name || w.road?.ref || (w.pos ? (w.road ? 'כביש ללא שם' : w.offroad ? 'מחוץ לכביש' : 'מאתר את הכביש שלך') : 'מחפש מיקום'));
     set('tstate', w.traffic.closed ? 'כביש חסום' : lt); $('tstate').style.color = lc; set('tinfo', w.traffic.current == null ? (w.key ? 'לכביש הזה' : 'חסר מפתח') : `${Math.round(w.traffic.current)} קמ״ש · ${w.traffic.live ? 'עומס חי' : 'לפי המהירות שלך'} · ${seen} רכבים`);
     set('clock', time.text); const we = w.weather; set('wx', we.temp == null ? 'טוען מזג אוויר' : `${Math.round(we.temp)}° ${weatherName(we.code)}${we.live ? ' · עכשיו' : ''}`);
     set('trip', `${(w.trip.dist / 1000).toFixed(1)} ק״מ · ממוצע ${Math.round(w.trip.time > 5 ? (w.trip.dist / w.trip.time) * 3.6 : 0)} · שיא ${Math.round(w.trip.max * 3.6)}`);

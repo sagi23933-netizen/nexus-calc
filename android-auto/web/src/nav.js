@@ -67,6 +67,8 @@ export class Nav {
   async via(place) { const was = this.stops; this.stops = [place, ...was]; try { this.#take((await this.#ask({ alternatives: 0 }))[0]); this.#save(); this.note(`נוספה עצירה: ${place.name}`); } catch { this.stops = was; this.note('לא הצלחתי להוסיף את העצירה'); } }
   /** Continue a drive that was cut off, for instance because the screen was closed. */
   async resume() { const j = this.store?.get('drive'); if (!j?.stops?.length || Date.now() - j.t > 6 * 3600e3) return; if (await this.plan(j.stops)) { this.#take(this.list[0]); this.on = true; this.made = Date.now(); } }
+  /** Another screen of this app changed the drive: do the same here. */
+  async follow() { const j = this.store?.get('drive'), id = (l) => (l ?? []).map((p) => `${p.lat},${p.lon}`).join(); if (!j) { if (this.on) this.stop(); return; } if (!this.on || id(j.stops) !== id(this.stops)) await this.resume(); }
   #save() { this.store?.set('drive', this.on ? { stops: this.stops, t: Date.now() } : null); }
   #take(r) { this.route = r; this.s = 0; this.off = 0; this.told = new Map(); this.view = null; }
 

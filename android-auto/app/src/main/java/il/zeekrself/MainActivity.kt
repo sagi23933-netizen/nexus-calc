@@ -28,10 +28,10 @@ class MainActivity : Activity() {
     override fun onCreate(s: Bundle?) {
         super.onCreate(s); settings = Settings(this)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(dp(22), dp(28), dp(22), dp(28)) }
-        col.addView(text("Zeekr Self", 30f, Color.WHITE, true)); col.addView(text("הזיקר שלך בתוך העולם האמיתי: מהירות, עומס, מזג אוויר ושעה.", 16f, SOFT))
+        col.addView(text("Zeekr Self", 30f, Color.WHITE, true)); col.addView(text("הזיקר שלך על הכביש שבו אתה נוסע באמת, עם ניווט, עומס ומזג אוויר חיים.", 16f, SOFT))
         col.addView(button("פתח על מסך הטלפון", ACCENT) { save(); startActivity(Intent(this, PreviewActivity::class.java)) })
         grant = button("", PANEL) { requestPermissions(wanted.toTypedArray(), 1) }; col.addView(grant)
-        col.addView(text("עומס תנועה חי", 19f, Color.WHITE, true)); col.addView(text("כמות המכוניות נקבעת לפי העומס האמיתי בעזרת מפתח חינמי של TomTom (developer.tomtom.com). בלי מפתח מוצגת הערכה לפי השעה והמהירות שלך.", 15f, SOFT))
+        col.addView(text("ניווט ועומס תנועה חי", 19f, Color.WHITE, true)); col.addView(text("המפתח של TomTom (developer.tomtom.com) מפעיל את הניווט, את חיפוש הכתובות ואת העומס שקובע כמה מכוניות רואים. בלי מפתח מוצגים רק הכביש, המפה, המהירות ומזג האוויר.", 15f, SOFT))
         key = field("מפתח TomTom", settings.tomTomKey, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS); col.addView(key)
         col.addView(text("מספר הרכב על הלוחית", 19f, Color.WHITE, true)); plate = field("ריק = לוחית ZEEKR 7GT", settings.plate, InputType.TYPE_CLASS_PHONE); col.addView(plate)
         col.addView(text("להפעלה ברכב", 19f, Color.WHITE, true))
