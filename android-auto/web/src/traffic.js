@@ -16,9 +16,9 @@ export class Traffic {
   constructor(road, glows, models) {
     this.road = road; this.glows = glows; this.group = new THREE.Group(); this.cars = []; this.parked = [];
     this.types = buildFleet(models); this.total = this.types.reduce((a, t) => a + t.w, 0);
-    const near = this.types, far = near.map((t) => ({ ...t, parts: t.parts.filter((q) => q.body || q.lamp || q.geo.index?.count > 900 || q.geo.index?.count < 20).map((q) => ({ ...q, body: false, far: true, geo: q.lamp ? q.geo : lighter(q.geo, t.bus ? 0.1 : 0.22) })) })); near.forEach((t, i) => (t.far = far[i])); this.all = [...near, ...far]; this.reach = 48;
+    const near = this.types, far = near.map((t) => ({ ...t, parts: t.parts.filter((q) => q.body || q.lamp || q.geo.index?.count > 900 || q.geo.index?.count < 20).map((q) => ({ ...q, mat: q.farMat ?? q.mat, far: true, geo: q.lamp ? q.geo : lighter(q.geo, t.bus ? 0.1 : 0.22) })) })); near.forEach((t, i) => (t.far = far[i])); this.all = [...near, ...far]; this.reach = 48;
     for (const t of this.all) for (const q of t.parts) {
-      const m = (q.mesh = new THREE.InstancedMesh(q.geo, q.mat, MAX)); m.count = 0; m.frustumCulled = false; m.castShadow = !!q.body; m.receiveShadow = !!q.body; if (q.tinted || q.lamp) m.setColorAt(0, c.set(1, 1, 1)); this.group.add(m);
+      const m = (q.mesh = new THREE.InstancedMesh(q.geo, q.mat, MAX)); m.count = 0; m.frustumCulled = false; m.castShadow = !!q.body && !q.far; m.receiveShadow = !!q.body && !q.far; m.renderOrder = -3; if (q.tinted || q.lamp) m.setColorAt(0, c.set(1, 1, 1)); this.group.add(m);
     }
     // Occlusion under each car: without it they float.
     this.shade = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 v; void main(){ v=uv*2.-1.; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; void main(){ vec2 d=max(abs(v)-vec2(.55,.78),0.)/vec2(.45,.22); gl_FragColor=vec4(0.,0.,0.,.80*pow(max(0.,1.-length(d)),1.6)); }' }), MAX * 2);
@@ -36,7 +36,7 @@ export class Traffic {
     const slow = t.heavy && t.name !== 'sprinter', lane = slow ? this.road.lanes - 1 : Math.floor(r() * this.road.lanes);
     const s = ego + ds;
     for (const k of this.cars) if (k.dir === dir && k.lane === lane && Math.abs(k.s - s) < (k.type.L + t.L) / 2 + 3.5) return false;
-    if (dir > 0 && lane === this.road.egoLane && Math.abs(ds) < 13 + t.L / 2) return false;
+    if (dir > 0 && lane === this.road.taken && Math.abs(ds) < 13 + t.L / 2) return false;
     const bias = this.road.lanes > 1 ? lerp(1.1, 0.9, lane / (this.road.lanes - 1)) : 1; // left lanes run faster
     this.cars.push({ type: t, dir, lane, lat: this.road.laneCenter(lane, dir), s, v: this.demand.flow * bias, k: bias * (0.93 + r() * 0.14) * (slow ? 0.9 : 1), color: randomPaint(t, r()), brake: 0, cool: 2 + r() * 6, off: (r() - 0.5) * 0.35, sig: 0 });
     return true;
@@ -63,7 +63,7 @@ export class Traffic {
       for (const k of this.cars) if (k !== me && k.dir === me.dir && k.lane === lane) {
         const d = (k.s - me.s) * me.dir; if (d > 0) { const g = d - (k.type.L + me.type.L) / 2; if (g < gap) { gap = g; v = k.v; } }
       }
-      if (me.dir > 0 && lane === road.egoLane) { const d = ego - me.s; if (d > 0) { const g = d - 2.4 - me.type.L / 2; if (g < gap) { gap = g; v = egoV; } } }
+      if (me.dir > 0 && lane === road.taken) { const d = ego - me.s; if (d > 0) { const g = d - 2.4 - me.type.L / 2; if (g < gap) { gap = g; v = egoV; } } }
       return [gap, v];
     };
     for (const k of this.cars) {
@@ -73,7 +73,7 @@ export class Traffic {
       let a = 1.6 * (1 - (k.v / v0) ** 4 - (star / Math.max(gap, 0.5)) ** 2); a = clamp(a, -7, 1.8);
       // The real car ahead of us is never hit: whatever we close in on speeds up or moves over.
       const d = k.s - ego;
-      if (k.dir > 0 && k.lane === road.egoLane && d > 0) {
+      if (k.dir > 0 && k.lane === road.taken && d > 0) {
         const g = d - 2.4 - k.type.L / 2, safe = 5 + egoV * 0.55;
         if (g < safe) { k.v = damp(k.v, egoV + (safe - g) * 0.35, 3, dt); a = Math.max(a, 0); if (egoV - v0 > 3) k.cool -= dt * 4; }
       }
@@ -81,9 +81,9 @@ export class Traffic {
       k.brake = damp(k.brake, a < -0.9 || k.v < 0.4 ? 1 : 0, 9, dt); k.cool -= dt;
       if (k.cool < 0 && road.lanes > 1) {
         k.cool = 4 + Math.random() * 7;
-        if (gap < 25 || (k.dir > 0 && k.lane === road.egoLane && d > 0 && egoV > k.v + 2)) {
+        if (gap < 25 || (k.dir > 0 && k.lane === road.taken && d > 0 && egoV > k.v + 2)) {
           const to = clamp(k.lane + (Math.random() < 0.5 ? -1 : 1), 0, road.lanes - 1);
-          const clear = to !== k.lane && this.cars.every((q) => q === k || q.dir !== k.dir || q.lane !== to || Math.abs(q.s - k.s) > (q.type.L + k.type.L) / 2 + 5) && !(k.dir > 0 && to === road.egoLane && Math.abs(d) < 16);
+          const clear = to !== k.lane && this.cars.every((q) => q === k || q.dir !== k.dir || q.lane !== to || Math.abs(q.s - k.s) > (q.type.L + k.type.L) / 2 + 5) && !(k.dir > 0 && to === road.taken && Math.abs(d) < 16);
           if (clear) { k.sig = Math.sign(to - k.lane) * k.dir; k.sigT = 2.6; k.lane = to; }
         }
       }

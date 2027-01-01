@@ -9,7 +9,6 @@ import android.view.Display
  * Android Auto closes it when the car starts to move.
  */
 class ParkActivity : PreviewActivity() {
-    override val parked = true
     @Suppress("DEPRECATION")
     override fun handOver(): Boolean {
         if (windowManager.defaultDisplay.displayId != Display.DEFAULT_DISPLAY) return false

@@ -52,9 +52,9 @@ function block(floors, w, d, seed) {
 export class Scenery {
   constructor(road, noise, glows, maxAniso, { models, tex }) {
     this.road = road; this.glows = glows; this.noise = noise; this.tex = tex; this.group = new THREE.Group(); this.u = { uDark: { value: 0 }, uTime: { value: 0 }, uWind: { value: 1 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Vector3() } };
-    const inst = (g, m, n, sh = true) => { const x = new THREE.InstancedMesh(g, m, n); x.frustumCulled = false; x.castShadow = sh; x.receiveShadow = true; x.count = 0; this.group.add(x); return x; };
+    const inst = (g, m, n, sh = true) => { const x = new THREE.InstancedMesh(g, m, n); x.frustumCulled = false; x.castShadow = sh; x.receiveShadow = true; x.count = 0; x.renderOrder = m.alphaTest > 0 ? 2 : 0; this.group.add(x); return x; };
     this.sets = {}; const set = (name, parts, n) => { for (const m of parts) m.setColorAt(0, col.set(1, 1, 1)); this.sets[name] = { parts, max: n, n: 0 }; };
-    this.reach = 62; for (const [k, [n, , , sway]] of Object.entries(PLANTS)) { const full = models[k].map((q) => {
+    this.reach = 62; this.far = 1; for (const [k, [n, , , sway]] of Object.entries(PLANTS)) { const full = models[k].map((q) => {
       if (q.role === 'leaf') return inst(roundNormals(q.geo, k.includes('palm') ? 0.35 : 0.75), foliage(q.map, this.u, sway, { color: k === 'datepalm' ? 0xa9b48c : k === 'bush2' ? 0xb5b8a2 : k.startsWith('tree') ? 0xc2c8a6 : 0xffffff }), n);
       return inst(q.geo, new THREE.MeshStandardMaterial({ map: q.map, color: q.map ? 0xffffff : 0x54463a, roughness: 0.95 }), n);
     }); set(k, full, n); set(`${k}~`, full.map((m, i) => inst(lighter(m.geometry, k === 'cypress' ? 0.12 : 0.22, models[k][i].role === 'leaf'), m.material, n, false)), n); }
@@ -67,11 +67,12 @@ export class Scenery {
     // Guard-rail posts with reflectors, and concrete noise walls.
     const grey = new THREE.MeshStandardMaterial({ color: 0x8b9094, metalness: 0.7, roughness: 0.5 }), refl = new THREE.MeshStandardMaterial({ color: 0xffb020, roughness: 0.25, emissive: 0xff8a10, emissiveIntensity: 0.1 });
     set('post', [inst(box(0.1, 0.8, 0.14, 0, 0.4, 0), grey, 130), inst(box(0.02, 0.1, 0.06, -0.11, 0.66, 0), refl, 130, false)], 130);
-    const wallTex = tex.concrete.clone(); wallTex.repeat.set(1, 1); const wg = mergeGeometries([box(0.18, 4.2, 5.86, 0, 2.1, 0), box(0.34, 4.5, 0.3, 0, 2.25, 2.95), box(0.26, 0.16, 5.9, 0, 4.25, 0)].map(flat)); { const P = wg.attributes.position, U = wg.attributes.uv; for (let i = 0; i < P.count; i++) U.setXY(i, P.getZ(i) / 3, P.getY(i) / 3); } set('wall', [inst(wg, new THREE.MeshStandardMaterial({ map: wallTex, color: 0xd6d3cc, roughness: 0.95 }), 120)], 120);
+    const wallTex = tex.concrete.clone(); wallTex.repeat.set(1, 1); const wg = mergeGeometries([box(0.18, 4.2, 5.86, 0, 2.1, 0), box(0.34, 4.5, 0.3, 0, 2.25, 2.95), box(0.26, 0.16, 5.9, 0, 4.25, 0)].map(flat)); { const P = wg.attributes.position, U = wg.attributes.uv, N = wg.attributes.normal; for (let i = 0; i < P.count; i++) { U.setXY(i, P.getZ(i) / 3, P.getY(i) / 3); if (Math.abs(N.getX(i)) > 0.5) N.setXYZ(i, N.getX(i) * 0.8, 0.6, 0); } } // leaning back: the shaded side still sees the sky
+     set('wall', [inst(wg, new THREE.MeshStandardMaterial({ map: wallTex, color: 0xd6d3cc, roughness: 0.95 }), 120)], 120);
     const steel = new THREE.MeshStandardMaterial({ color: 0x85898c, metalness: 0.7, roughness: 0.45 }), arm = (s) => new THREE.CylinderGeometry(0.045, 0.06, 2.6, 7).rotateZ(H + s * 0.1).translate(s * 1.3, 9.9, 0);
     this.poles = inst(mergeGeometries([new THREE.CylinderGeometry(0.2, 0.24, 0.35, 10).translate(0, 0.17, 0), new THREE.CylinderGeometry(0.075, 0.13, 9.8, 9).translate(0, 4.9, 0), arm(1), arm(-1), new THREE.BoxGeometry(0.75, 0.09, 0.28).translate(2.7, 10.02, 0), new THREE.BoxGeometry(0.75, 0.09, 0.28).translate(-2.7, 10.02, 0)].map(flat)), steel, 40);
     this.lampMat = new THREE.MeshBasicMaterial(); this.lamps = inst(mergeGeometries([new THREE.BoxGeometry(0.62, 0.03, 0.2).translate(2.7, 9.96, 0), new THREE.BoxGeometry(0.62, 0.03, 0.2).translate(-2.7, 9.96, 0)]), this.lampMat, 40, false);
-    this.lights = [0, 1, 2].map(() => { const l = new THREE.SpotLight(0xffd9a0, 0, 32, 1.15, 0.8, 1.6); this.group.add(l, l.target); return l; });
+    this.lights = [0].map(() => { const l = new THREE.SpotLight(0xffd9a0, 0, 32, 1.15, 0.8, 1.6); this.group.add(l, l.target); return l; });
     this.terrain = [-1, 1].map((side) => this.#terrain(side));
     // Signs carry the real road name, number and limit.
     this.gantry = new THREE.Group(); const S = (w, h, d, x, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), steel); m.position.set(x, y, 0); m.castShadow = true; this.gantry.add(m); return m; };
@@ -108,9 +109,19 @@ export class Scenery {
     const open = 1 - 0.9 * this.road.urban, r = smooth(3, 60, d) * open, R = smooth(60, 260, d) * open;
     return r * (Math.sin(s * 0.0071 + d * 0.012) * 2.4 + Math.sin(s * 0.019 - d * 0.03) * 1.2 + Math.sin(s * 0.061 + d * 0.09) * 0.35 + 1.9) + R * (Math.sin(s * 0.0033 + d * 0.006) * 9 + Math.sin(s * 0.0091 - d * 0.013) * 4 + 9) - smooth(0, 4, d) * (1 - smooth(5, 12, d)) * 0.45 * open;
   }
+  /** Heights and slopes of one cross-section. They never change, so each is worked out once. */
+  #profile(t, i) {
+    const U = Math.round(this.road.urban * 50) / 50; if (t.urban !== U) { t.urban = U; t.rowsAt = new Map(); } let r = t.rowsAt.get(i); if (r) return r;
+    const s = i * DS * 1.75; r = new Float32Array(t.cols * 4);
+    for (let j = 0; j < t.cols; j++) { const d = 420 * (j / (t.cols - 1)) ** 2.3, y = this.height(s, d), e = this.height(s, d + 2) - y, f = this.height(s + 2, d) - y, l = Math.hypot(e, 2, f); r.set([y, (-e / l) * t.side, 2 / l, -f / l], j * 4); }
+    if (t.rowsAt.size > 400) t.rowsAt.clear(); t.rowsAt.set(i, r); return r;
+  }
   #fillTerrain(t) {
-    const { road } = this, g = t.mesh.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, T = g.attributes.uv.array, step = DS * 1.75, s0 = (Math.floor(road.s / step) - 8) * step;
-    for (let i = 0, k = 0; i < t.rows; i++) { const s = s0 + i * step; for (let j = 0; j < t.cols; j++, k++) { const d = 420 * (j / (t.cols - 1)) ** 2.3, lat = t.side * (road.half - 0.05 + d); road.at(s, lat, p); const y = this.height(s, d); P[k * 3] = p.x; P[k * 3 + 1] = y - 0.02; P[k * 3 + 2] = p.z; const e = this.height(s, d + 2) - y, f = this.height(s + 2, d) - y, l = Math.hypot(e, 2, f); const n = (-e / l) * t.side, q = -f / l, c = Math.cos(p.h), sn = Math.sin(p.h); N[k * 3] = c * n + sn * q; N[k * 3 + 1] = 2 / l; N[k * 3 + 2] = sn * n - c * q; T[k * 2] = lat; T[k * 2 + 1] = s % 10000; } }
+    const { road } = this, g = t.mesh.geometry, P = g.attributes.position.array, N = g.attributes.normal.array, T = g.attributes.uv.array, step = DS * 1.75, i0 = Math.floor(road.s / step) - 8;
+    for (let i = 0, k = 0; i < t.rows; i++) {
+      const s = (i0 + i) * step, r = this.#profile(t, i0 + i); road.at(s, 0, p); const c = Math.cos(p.h), sn = Math.sin(p.h), x = p.x, z = p.z;
+      for (let j = 0; j < t.cols; j++, k++) { const lat = t.side * (road.half - 0.05 + 420 * (j / (t.cols - 1)) ** 2.3), n = r[j * 4 + 1], q = r[j * 4 + 3]; P[k * 3] = x + c * lat; P[k * 3 + 1] = r[j * 4] - 0.02; P[k * 3 + 2] = z + sn * lat; N[k * 3] = c * n + sn * q; N[k * 3 + 1] = r[j * 4 + 2]; N[k * 3 + 2] = sn * n - c * q; T[k * 2] = lat; T[k * 2 + 1] = s % 10000; }
+    }
     for (const a of Object.values(g.attributes)) a.needsUpdate = true;
   }
   /** Place one instance at road distance s, lateral offset lat. */
@@ -120,21 +131,21 @@ export class Scenery {
   #plant(kind, s, lat, k, y) { const [, a, b] = PLANTS[kind], sc = lerp(a, b, hash(k + 0.7)), sh = 0.78 + hash(k + 5) * 0.4; this.#put(Math.abs(s - this.road.s) > this.reach ? `${kind}~` : kind, s, lat, y - 0.06, hash(k) * 6.28, sc * (0.92 + hash(k + 3) * 0.16), sc, sh, [1, 0.95 + hash(k + 6) * 0.1, 0.92]); }
   /** Sections of noise wall on open dual carriageways. */
   #walled(s, sd) { return this.road.urban < 0.3 && this.road.median > 0.5 && hash(Math.floor(s / 190) * 1.7 + sd * 13) < 0.22; }
-  update(dt, t, { dark, month, wet, wind = 2, sun, sunColor }) {
+  update(dt, t, { dark, night = 1, month, wet, wind = 2, sun, sunColor }) {
     const { road, glows } = this, ego = road.s, on = smooth(0.25, 0.6, dark); this.u.uDark.value = on; this.u.uTime.value = t; this.u.uWind.value = clamp(0.5 + wind * 0.14, 0.5, 2.6); if (sun) { this.u.uSunV.value.copy(sun); this.u.uSunC.value.copy(sunColor).multiplyScalar(sun.y > 0 ? 1 : 0); }
     const green = (this.tu.uGreen.value = [0.8, 0.95, 1, 0.72, 0.36, 0.12, 0.05, 0.02, 0.02, 0.08, 0.28, 0.58][(month ?? 1) - 1]); this.tu.uUrb.value = road.urban; this.tu.uWetT.value = wet; this.terrain.forEach((q) => this.#fillTerrain(q));
     for (const q of Object.values(this.sets)) q.n = 0; const U = road.urban, kerb = road.rightEdge + road.shoulder;
     if (U > 0.5) { // street trees in front of the houses
-      for (let k = Math.floor((ego - 40) / 11), e = (ego + 420) / 11; k < e; k++) for (const sd of [-1, 1]) { const g = hash(Math.floor(k / 11) + sd * 5); if (hash(k * 2.2 + sd) < 0.16) continue; this.#plant(g < 0.34 ? 'datepalm' : g < 0.7 ? 'tree1' : 'tree2', k * 11 + 3, sd * (kerb + 3.1), k * 2 + sd, 0.15); if (k * 11 - ego < 150 && hash(k * 7.1 + sd) > 0.45) this.#plant('bush2', k * 11 + 7.5, sd * (road.half + 2.2), k * 3 + sd, -0.5); }
+      for (let k = Math.floor((ego - 40) / 11), e = (ego + 420 * Math.max(this.far, 0.5)) / 11; k < e; k++) for (const sd of [-1, 1]) { const g = hash(Math.floor(k / 11) + sd * 5); if (hash(k * 2.2 + sd) < 0.16) continue; this.#plant(g < 0.34 ? 'datepalm' : g < 0.7 ? 'tree1' : 'tree2', k * 11 + 3, sd * (kerb + 3.1), k * 2 + sd, 0.15); if (k * 11 - ego < 150 && hash(k * 7.1 + sd) > 0.45) this.#plant('bush2', k * 11 + 7.5, sd * (road.half + 2.2), k * 3 + sd, -0.5); }
       if (road.median > 0.6) for (let k = Math.floor((ego - 20) / 4), e = (ego + 170) / 4; k < e; k++) this.#put('tuftG', k * 4, (hash(k) - 0.5) * 0.9, 0.2, hash(k) * 6, 0.9, 0.8, 1);
     } else {
-      for (let k = Math.floor((ego - 50) / 9), e = (ego + 600) / 9; k < e; k++) for (const sd of [-1, 1]) { // groves, rows and lone trees further out
+      for (let k = Math.floor((ego - 50) / 9), e = (ego + 600 * this.far) / 9; k < e; k++) for (const sd of [-1, 1]) { // groves, rows and lone trees further out
         const r = hash(k * 2.17 + sd * 31), s = k * 9 + r * 5, grove = hash(Math.floor(k / 14) + sd * 5); if (r < 0.28) continue; const wall = this.#walled(s, sd) ? 7 : 0;
         if (grove < 0.2) this.#plant('cypress', k * 9, sd * (road.half + 7 + wall), k * 3 + sd, this.height(k * 9, 7 + wall)); else { const d = 6 + wall + 74 * hash(k * 5.3 + sd) ** 1.7, kind = grove < 0.48 ? 'pine' : grove < 0.66 ? 'tree1' : grove < 0.84 ? 'tree2' : grove < 0.93 ? 'datepalm' : 'palms'; this.#plant(kind, s, sd * (road.half + d), k * 3 + sd, this.height(s, d)); }
       }
-      for (let k = Math.floor((ego - 25) / 5), e = (ego + 230) / 5; k < e; k++) for (const sd of [-1, 1]) { const r = hash(k * 3.3 + sd * 17); if (r < 0.52) continue; const d = 1.6 + 26 * hash(k * 1.9 + sd) ** 2, s = k * 5 + r * 4; if (this.#walled(s, sd) && d < 5) continue; this.#plant(r > 0.8 ? 'bush2' : 'bush', s, sd * (road.half + d), k * 7 + sd, this.height(s, d)); }
-      for (let k = Math.floor((ego - 12) / 0.62), e = (ego + 105) / 0.62; k < e; k++) for (const sd of [-1, 1]) { const r = hash(k * 1.13 + sd * 23), d = -1.3 + 13 * hash(k * 4.7 + sd) ** 1.8, s = k * 0.62 + r; if (r < 0.15 + Math.max(0, d) * 0.03) continue; const g = hash(k * 0.77 + sd) < green * 0.9 + 0.08, z = 0.55 + hash(k * 8.1) * 0.8; this.#put(g ? 'tuftG' : 'tuftD', s, sd * (road.half + d), d > 0 ? this.height(s, d) - 0.03 : -0.04, r * 20, z, z * (0.7 + 0.6 * r), 0.75 + 0.5 * r, g ? [0.9, 1.05, 0.7] : [1.15, 1, 0.72]); }
-      for (let k = Math.floor((ego - 20) / 4), e = (ego + 220) / 4; k < e; k++) for (const sd of [-1, 1]) if (sd > 0 || road.median > 0.5) this.#put('post', k * 4, sd * (kerb + 0.72), 0, sd > 0 ? 0 : Math.PI, 1, 1, 1);
+      for (let k = Math.floor((ego - 25) / 5), e = (ego + 230 * this.far) / 5; k < e; k++) for (const sd of [-1, 1]) { const r = hash(k * 3.3 + sd * 17); if (r < 0.52) continue; const d = 1.6 + 26 * hash(k * 1.9 + sd) ** 2, s = k * 5 + r * 4; if (this.#walled(s, sd) && d < 5) continue; this.#plant(r > 0.8 ? 'bush2' : 'bush', s, sd * (road.half + d), k * 7 + sd, this.height(s, d)); }
+      for (let k = Math.floor((ego - 12) / 0.62), e = (ego + 105 * this.far) / 0.62; k < e; k++) for (const sd of [-1, 1]) { const r = hash(k * 1.13 + sd * 23), d = -1.3 + 13 * hash(k * 4.7 + sd) ** 1.8, s = k * 0.62 + r; if (r < 0.15 + Math.max(0, d) * 0.03) continue; const g = hash(k * 0.77 + sd) < green * 0.9 + 0.08, z = 0.55 + hash(k * 8.1) * 0.8; this.#put(g ? 'tuftG' : 'tuftD', s, sd * (road.half + d), d > 0 ? this.height(s, d) - 0.03 : -0.04, r * 20, z, z * (0.7 + 0.6 * r), 0.75 + 0.5 * r, g ? [0.9, 1.05, 0.7] : [1.15, 1, 0.72]); }
+      for (let k = Math.floor((ego - 20) / 4), e = (ego + 220 * this.far) / 4; k < e; k++) for (const sd of [-1, 1]) if (sd > 0 || road.median > 0.5) this.#put('post', k * 4, sd * (kerb + 0.72), 0, sd > 0 ? 0 : Math.PI, 1, 1, 1);
       for (let k = Math.floor((ego - 30) / 6), e = (ego + 560) / 6; k < e; k++) for (const sd of [-1, 1]) if (this.#walled(k * 6, sd)) this.#put('wall', k * 6, sd * (road.half + 2.4), -0.35, 0, 1, 1, 0.9 + hash(k) * 0.15);
     }
     // Buildings: continuous street fronts in town, scattered settlements and a distant skyline outside it.
@@ -145,13 +156,13 @@ export class Scenery {
     }
     for (const q of Object.values(this.sets)) for (const m of q.parts) { m.count = q.n; m.visible = q.n > 0; m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } let n = 0;
     // Street lighting; the three lamps closest to the car become real lights that sweep over its paint.
-    this.lampMat.color.setRGB(0.5 + 7 * on, 0.5 + 5.4 * on, 0.5 + 3.4 * on); const gap = 38, mid = road.median > 0.5, lat = mid ? 0 : road.rightEdge + road.shoulder + 1.6, sgn = mid ? 1 : -1; n = 0; const near = [];
+    this.lampMat.color.setRGB(0.5 + 7 * on, 0.5 + 5.4 * on, 0.5 + 3.4 * on); const gap = 38, mid = road.median > 0.5, lat = mid ? 0 : road.rightEdge + road.shoulder + 1.6, sgn = mid ? 1 : -1; n = 0; const near = [], pool = lerp(0.35, 1, night);
     for (let k = Math.floor((ego - 45) / gap), e = (ego + 560) / gap; k < e && n < 40; k++) {
       const s = k * gap; road.at(s, lat, p); o.position.set(p.x, 0, p.z); o.rotation.set(0, -p.h, 0); o.scale.setScalar(1); o.updateMatrix(); this.poles.setMatrixAt(n, o.matrix); this.lamps.setMatrixAt(n++, o.matrix); if (on < 0.03) continue; const c = Math.cos(p.h), sn = Math.sin(p.h);
-      for (const q of [-1, 1]) { const lx = p.x + c * 2.7 * q, lz = p.z + sn * 2.7 * q; glows.add(lx, 9.9, lz, 1.15 * on, 0.84 * on, 0.5 * on, 2.6); if (s - ego < 260) glows.pool(lx + c * 1.5 * q, lz + sn * 1.5 * q, -p.h, 21, 30, 0.115 * on, 0.083 * on, 0.047 * on); if (q === sgn || mid === false) near.push([Math.abs(s - ego + 1), lx, lz, c, sn]); }
+      for (const q of [-1, 1]) { const lx = p.x + c * 2.7 * q, lz = p.z + sn * 2.7 * q; glows.add(lx, 9.9, lz, 1.15 * on, 0.84 * on, 0.5 * on, 2.6); if (s - ego < 260) glows.pool(lx + c * 1.5 * q, lz + sn * 1.5 * q, -p.h, 21, 30, 0.115 * on * pool, 0.083 * on * pool, 0.047 * on * pool); if (q === sgn || mid === false) near.push([Math.abs(s - ego + 1), lx, lz, c, sn]); }
     }
     for (const m of [this.poles, this.lamps]) { m.count = n; m.instanceMatrix.needsUpdate = true; }
-    near.sort((a, b) => a[0] - b[0]); this.lights.forEach((l, i) => { const q = near[i]; if (!q || on < 0.03) { l.intensity = 0; return; } l.position.set(q[1], 9.8, q[2]); l.target.position.set(q[1] + q[3] * 3 * sgn, 0, q[2] + q[4] * 3 * sgn); l.intensity = 260 * on * smooth(62, 30, q[0]); });
+    near.sort((a, b) => a[0] - b[0]); this.lights.forEach((l, i) => { const q = near[i]; if (!q || on < 0.03) { l.intensity = 0; return; } l.position.set(q[1], 9.8, q[2]); l.target.position.set(q[1] + q[3] * 3 * sgn, 0, q[2] + q[4] * 3 * sgn); l.intensity = 260 * on * smooth(19, 9, q[0]); });
     const place = (obj, every, phase, la, face = 0) => { const s = Math.ceil((ego - 12 - phase) / every) * every + phase; road.at(s, la, p); obj.position.set(p.x, 0, p.z); obj.rotation.set(0, -p.h + face, 0); obj.visible = s - ego < 520; };
     const mLat = road.median * 0.5, rLat = road.rightEdge + road.shoulder + 1.1, span = rLat - mLat; place(this.gantry, 620, 260, mLat); this.gr.position.x = span; this.gb.scale.x = span; this.gb.position.x = span / 2; this.board.position.set(span * 0.55, 7.1, 0.25); this.gantry.visible &&= road.lanes > 1;
     place(this.limit, 430, 90, road.rightEdge + road.shoulder + 1.15); this.limit.visible &&= this.hasLimit; this.signMat.emissiveIntensity = 0.42 * on; this.lm.emissiveIntensity = 0.3 * on;

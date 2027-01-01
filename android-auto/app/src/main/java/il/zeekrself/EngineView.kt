@@ -19,7 +19,7 @@ import org.json.JSONObject
 
 /** The 3D world. Runs from the app's own assets; only live data comes from the network. */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
-class EngineView(context: Context, private val mode: String) : FrameLayout(context) {
+class EngineView(context: Context, private val mode: String = "") : FrameLayout(context) {
     private var web: WebView? = null
     private var ready = false
     private var crashes = 0
@@ -32,7 +32,7 @@ class EngineView(context: Context, private val mode: String) : FrameLayout(conte
         ready = false
         web = WebView(context).also { w ->
             w.setBackgroundColor(Color.BLACK)
-            w.settings.javaScriptEnabled = true; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false; w.settings.mediaPlaybackRequiresUserGesture = true
+            w.settings.javaScriptEnabled = true; w.settings.domStorageEnabled = true; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false; w.settings.mediaPlaybackRequiresUserGesture = true
             w.isVerticalScrollBarEnabled = false; w.isHorizontalScrollBarEnabled = false; w.overScrollMode = OVER_SCROLL_NEVER
             w.addJavascriptInterface(Host(), "CarHost")
             w.webChromeClient = object : WebChromeClient() { override fun onConsoleMessage(m: ConsoleMessage): Boolean { if (m.messageLevel() >= ConsoleMessage.MessageLevel.WARNING) Log.w("Engine", "${m.message()} @${m.lineNumber()}"); return true } }

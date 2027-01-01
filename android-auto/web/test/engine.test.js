@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { curvatureOf, describe, matchWay, parseWays, project, routeAhead } from '../src/geo.js';
-import { parseFlow, parseWeather, typicalDemand, Feeds } from '../src/feeds.js';
+import { parseFlow, parseMet, parseWeather, typicalDemand, Feeds } from '../src/feeds.js';
+import { reason, status } from '../src/status.js';
+import { LEVELS, Quality } from '../src/quality.js';
 import { israelTime, sunPosition } from '../src/sun.js';
 import { density } from '../src/traffic.js';
 
@@ -39,4 +41,23 @@ test('parked mode takes only the weather from the live feeds', async () => {
   const calls = [], w = { speed: 0, pos: { ...P }, key: 'K', weather: {} }, real = globalThis.fetch;
   globalThis.fetch = async (u) => { calls.push(String(u)); return { ok: true, json: async () => ({ current: { weather_code: 61, temperature_2m: 12 } }) }; };
   try { const f = new Feeds(w, {}); f.weather(Date.now()); await new Promise((r) => setTimeout(r, 20)); f.weather(Date.now()); assert.equal(calls.length, 1); assert.equal(w.weather.temp, 12); w.pos = null; f.weather(Date.now() + 1e7); assert.equal(calls.length, 1); } finally { globalThis.fetch = real; }
+});
+test('the second weather service steps in when the first refuses', async () => {
+  const calls = [], w = { speed: 0, pos: { ...P }, weather: {} }, real = globalThis.fetch, met = { properties: { timeseries: [{ data: { instant: { details: { air_temperature: 14.1, cloud_area_fraction: 88, wind_speed: 3 } }, next_1_hours: { summary: { symbol_code: 'lightrainshowers_day' }, details: { precipitation_amount: 1.4 } } } }] } };
+  globalThis.fetch = async (u) => { calls.push(String(u)); return /open-meteo/.test(u) ? { ok: false, status: 429 } : { ok: true, json: async () => met }; };
+  try { const f = new Feeds(w, {}); f.weather(Date.now()); await new Promise((r) => setTimeout(r, 20)); assert.equal(calls.length, 2); assert.equal(w.weather.live, true); assert.equal(w.weather.temp, 14.1); assert.equal(w.weather.rain, 1.4); assert.equal(w.weather.code, 80); near(w.weather.cloud, 0.88, 1e-9); } finally { globalThis.fetch = real; }
+  assert.equal(parseMet({ properties: { timeseries: [{ data: { instant: { details: { air_temperature: 9 } } } }] } }).code, 0);
+});
+test('the menu says why live traffic is missing, and a new key is tried at once', async () => {
+  const w = { speed: 0, pos: { ...P }, key: 'K', traffic: {}, weather: {} }, real = globalThis.fetch; let code = 403, asked = 0;
+  globalThis.fetch = async (u) => { if (/tomtom/.test(u)) { asked++; return code ? { ok: false, status: code } : { ok: true, json: async () => ({ flowSegmentData: { currentSpeed: 40, freeFlowSpeed: 80 } }) }; } throw new Error('offline'); };
+  const wait = () => new Promise((r) => setTimeout(r, 20)), f = new Feeds(w, { clearGeometry() {} }), line = (i) => status(w, f, Date.now(), 'בהיר')[i];
+  try { const t = Date.now(); f.tick(t); await wait(); assert.deepEqual(line(2).slice(1), ['bad', reason(403)]); assert.equal(line(1)[1], 'bad'); f.tick(t + 100); await wait(); assert.equal(asked, 1); code = 0; f.retry('flow'); f.tick(t + 200); await wait(); f.tick(t + 300); assert.equal(asked, 2); assert.equal(line(2)[1], 'ok'); assert.match(line(2)[2], /40/);
+    w.key = ''; assert.equal(line(2)[1], 'bad'); w.pos = null; assert.equal(line(0)[1], 'wait'); w.perm = false; assert.equal(line(0)[1], 'bad'); } finally { globalThis.fetch = real; }
+});
+test('quality drops within seconds on a slow screen, recovers on a fast one, and obeys a fixed choice', () => {
+  const run = (q, fps, sec) => { for (let t = 0; t < sec; t += 1 / fps) q.measure(1 / fps); }; let n = 0; const q = new Quality(2, null, () => n++);
+  run(q, 10, 4); assert.equal(q.level, 4); run(q, 10, 6); assert.equal(q.level, LEVELS.length - 1); assert.ok(n >= 2);
+  const up = new Quality(3, null, () => {}); run(up, 60, 40); assert.equal(up.level, 0); const fixed = new Quality(2, 1, () => {}); run(fixed, 8, 20); assert.equal(fixed.level, 1);
+  const half = new Quality(3, null, () => {}); run(half, 35, 5); assert.equal(half.half, true); assert.equal(half.skip(1000), false); assert.equal(half.skip(1016), true); assert.equal(half.skip(1033), false); run(half, 30, 40); assert.equal(half.level, 3);
 });

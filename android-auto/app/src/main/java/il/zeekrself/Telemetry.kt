@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.location.LocationRequest
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -28,6 +29,7 @@ class Telemetry(private val context: Context, private val emit: (JSONObject) -> 
     private val main = Handler(Looper.getMainLooper())
     private val fusion = Fusion()
     private var running = false
+    private var allowed = true
     private var location: Location? = null
     private var carLocationAt = -1_000_000L
     private val gps = context.getSystemService(LocationManager::class.java)
@@ -56,9 +58,15 @@ class Telemetry(private val context: Context, private val emit: (JSONObject) -> 
             attempt("gyro") { c.carSensors.addGyroscopeListener(CarSensors.UPDATE_RATE_UI, context.mainExecutor, onGyro) }
             attempt("car location") { c.carSensors.addCarHardwareLocationListener(CarSensors.UPDATE_RATE_UI, context.mainExecutor, onCarLocation) }
         }
-        if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
+        allowed = context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; if (!allowed) return
         val provider = if (Build.VERSION.SDK_INT >= 31 && gps.hasProvider(LocationManager.FUSED_PROVIDER)) LocationManager.FUSED_PROVIDER else LocationManager.GPS_PROVIDER
-        attempt("gps") { gps.requestLocationUpdates(provider, 500L, 0f, onPhoneLocation, Looper.getMainLooper()); gps.getLastKnownLocation(provider)?.let { if (location == null) location = it } }
+        attempt("gps") {
+            // Without asking for accuracy the system may answer from cell towers, which carry no speed.
+            if (Build.VERSION.SDK_INT >= 31) gps.requestLocationUpdates(provider, LocationRequest.Builder(500L).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).setMinUpdateIntervalMillis(200L).build(), context.mainExecutor, onPhoneLocation)
+            else gps.requestLocationUpdates(provider, 500L, 0f, onPhoneLocation, Looper.getMainLooper())
+        }
+        // Until the first fix, the last known place is good enough for the weather and the map.
+        if (location == null) location = gps.getProviders(true).mapNotNull { p -> attempt("last $p") { gps.getLastKnownLocation(p) } }.maxByOrNull { it.time }
     }
     private fun unsubscribe() {
         car?.let { c ->
@@ -73,7 +81,7 @@ class Telemetry(private val context: Context, private val emit: (JSONObject) -> 
     private fun snapshot(): JSONObject {
         val t = now(); val j = JSONObject()
         j.put("speed", fusion.speed(t).toDouble()); j.put("yaw", fusion.yaw(t).toDouble()); j.put("headDeg", fusion.heading.toDouble())
-        j.put("source", fusion.source(t) ?: JSONObject.NULL)
+        j.put("source", fusion.source(t) ?: JSONObject.NULL); j.put("perm", allowed)
         location?.let { j.put("pos", JSONObject().put("lat", it.latitude).put("lon", it.longitude).put("heading", fusion.heading.toDouble())) }
         return j
     }

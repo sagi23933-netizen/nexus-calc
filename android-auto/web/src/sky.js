@@ -47,10 +47,10 @@ export class Sky {
     this.meta = meta; this.noise = noise; this.loader = new THREE.TextureLoader(); this.blank = new THREE.DataTexture(new Uint8Array([128, 150, 180, 255]), 1, 1); this.blank.needsUpdate = true;
     const v3 = () => ({ value: new THREE.Vector3() });
     this.u = { uA: { value: this.blank }, uB: { value: this.blank }, uPA: { value: new THREE.Vector4(0.5, 0.5, 0.5, 0) }, uPB: { value: new THREE.Vector4(0.5, 0.5, 0.5, 0) }, uMix: { value: 0 }, uGain: { value: 1 }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uNoise: { value: noise }, uSun: v3(), uMoon: v3(), uSunCol: v3(), uFog: v3(), uGlow: v3(), uGround: v3(), uCover: { value: 0 }, uTime: { value: 0 }, uNight: { value: 0 }, uDisc: { value: 1 }, uHead: { value: 0 }, uIllum: { value: 0.5 }, uFlash: { value: 0 }, uHaze: { value: 0 }, uUrban: { value: 0 } };
-    const mk = (u) => new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, toneMapped: false,
+    const mk = (u) => new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, depthWrite: false, fog: false, toneMapped: false,
       vertexShader: 'varying vec3 vD; void main(){ vD=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }', fragmentShader: domeFrag });
-    this.dome = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 32), mk(this.u)); this.dome.frustumCulled = false; this.dome.renderOrder = -10; scene.add(this.dome);
-    this.envScene = new THREE.Scene(); const eu = { ...this.u, uDisc: { value: 0 } }; const ed = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), mk(eu)); ed.frustumCulled = false; ed.renderOrder = -10; this.envScene.add(ed);
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(10, 48, 32), mk(this.u)); this.dome.frustumCulled = false; this.dome.renderOrder = 10; /* last: it only fills what nothing else covers */ scene.add(this.dome);
+    this.envScene = new THREE.Scene(); const eu = { ...this.u, uDisc: { value: 0 } }; const ed = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 24), mk(eu)); ed.frustumCulled = false; ed.renderOrder = 10; this.envScene.add(ed);
     // Strips of light that slide across black paint at night, as street lamps would.
     this.strips = new THREE.MeshBasicMaterial({ color: 0x000000 });
     for (const x of [-5, 5]) for (const z of [-7, -2, 3, 8]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.05, 1.3), this.strips); m.position.set(x, 5.2, z); this.envScene.add(m); }

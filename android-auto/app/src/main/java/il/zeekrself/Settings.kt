@@ -1,6 +1,7 @@
 package il.zeekrself
 
 import android.content.Context
+import android.content.SharedPreferences
 
 /** What the driver chose on the phone. Kept on the device only. */
 class Settings(context: Context) {
@@ -11,6 +12,13 @@ class Settings(context: Context) {
     var plate: String
         get() = p.getString("plate", "")!!
         set(v) = p.edit().putString("plate", formatPlate(v)).apply()
+
+    /** Runs [changed] on every edit until the returned function is called. */
+    fun watch(changed: () -> Unit): () -> Unit {
+        val l = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> changed() }
+        p.registerOnSharedPreferenceChangeListener(l)
+        return { p.unregisterOnSharedPreferenceChangeListener(l) }
+    }
 }
 
 /** Israeli plates: 7 digits are written 12-345-67, 8 digits 123-45-678. Anything else means "no number". */

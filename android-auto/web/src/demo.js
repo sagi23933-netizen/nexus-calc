@@ -1,7 +1,7 @@
 import { clamp, damp, smooth } from './util.js';
 /** Scripted drive for previews: accelerates, cruises, meets traffic and stops. */
 export class Demo {
-  constructor() { this.t = 0; this.v = 24; this.head = 20; this.o = { speed: 90, load: 0.25, code: 0, hour: null, scene: 'highway' }; }
+  constructor() { this.t = 0; this.v = 24; this.head = 20; this.o = { speed: 90, load: 0.25, code: null, hour: null, scene: 'highway' }; }
   step(dt, w, road) {
     this.t += dt; const o = this.o, free = o.scene === 'city' ? 50 : 110, cur = free * (1 - 0.94 * o.load), want = Math.min(o.speed, Math.max(cur * 1.08, o.load > 0.9 ? 4 : 0)) / 3.6 * (1 + 0.04 * Math.sin(this.t * 0.35));
     const was = this.v; this.v = Math.max(0, damp(this.v, want, 0.45, dt)); w.speed = this.v; w.accelRaw = dt > 0 ? (this.v - was) / dt : 0;

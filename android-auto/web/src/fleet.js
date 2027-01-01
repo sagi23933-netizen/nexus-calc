@@ -52,8 +52,8 @@ function plateTexture() {
 }
 
 /** Body paint that takes the instance colour but keeps the trim, lamps and seams of the photographed texture. */
-function paintMaterial(part, tint) {
-  const m = new THREE.MeshPhysicalMaterial({ map: part.map ?? null, metalness: 0.25, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, vertexColors: tint === 'vertex' });
+function paintMaterial(part, tint, far = false) {
+  const m = new THREE.MeshPhysicalMaterial({ map: part.map ?? null, metalness: 0.25, roughness: 0.34, clearcoat: far ? 0 : 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, vertexColors: tint === 'vertex' });
   if (!tint) return m;
   m.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTint; varying vec3 vBody; varying vec3 vOwn;').replace('#include <color_vertex>', `vTint=instanceColor; vBody=position;
@@ -92,7 +92,7 @@ export function buildFleet(models) {
     for (const p of src) {
       if (p.role === 'tail' || p.role === 'head') { parts.push({ geo: p.geo, mat: new THREE.MeshStandardMaterial({ map: p.map, roughness: 0.2, side: THREE.DoubleSide }) }); continue; }
       const painted = p.role === 'paint' || (p === biggest && (spec.tint === 'vertex' || name === 'duster' || name === 'boxtruck'));
-      if (painted) parts.push({ geo: p.geo, mat: paintMaterial(p, p.role === 'paint' && !p.map ? null : spec.tint), tinted: true, body: true });
+      if (painted) parts.push({ geo: p.geo, mat: paintMaterial(p, p.role === 'paint' && !p.map ? null : spec.tint), farMat: paintMaterial(p, p.role === 'paint' && !p.map ? null : spec.tint, true), tinted: true, body: true });
       else if (p.role === 'glass') parts.push({ geo: p.geo, mat: glass }); else if (p.role === 'chrome') parts.push({ geo: p.geo, mat: chrome });
       else parts.push({ geo: p.geo, mat: p.role === 'col' ? trim : new THREE.MeshStandardMaterial({ map: p.map, color: p.color, roughness: 0.6, side: THREE.DoubleSide }), body: p === biggest || p.geo.index.count > 4500 });
     }

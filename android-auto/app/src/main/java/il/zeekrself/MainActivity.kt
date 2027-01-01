@@ -17,7 +17,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 
-/** Phone side: permissions, optional live-traffic key, number plate and a preview. */
+/** Phone side: permissions, live-traffic key, number plate and the same live picture. */
 class MainActivity : Activity() {
     private lateinit var settings: Settings
     private lateinit var key: EditText
@@ -29,7 +29,7 @@ class MainActivity : Activity() {
         super.onCreate(s); settings = Settings(this)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(dp(22), dp(28), dp(22), dp(28)) }
         col.addView(text("Zeekr Self", 30f, Color.WHITE, true)); col.addView(text("הזיקר שלך בתוך העולם האמיתי: מהירות, עומס, מזג אוויר ושעה.", 16f, SOFT))
-        col.addView(button("הדגמה על מסך הטלפון", ACCENT) { preview(true) }); col.addView(button("נסיעה חיה לפי GPS", PANEL) { preview(false) })
+        col.addView(button("פתח על מסך הטלפון", ACCENT) { save(); startActivity(Intent(this, PreviewActivity::class.java)) })
         grant = button("", PANEL) { requestPermissions(wanted.toTypedArray(), 1) }; col.addView(grant)
         col.addView(text("עומס תנועה חי", 19f, Color.WHITE, true)); col.addView(text("כמות המכוניות נקבעת לפי העומס האמיתי בעזרת מפתח חינמי של TomTom (developer.tomtom.com). בלי מפתח מוצגת הערכה לפי השעה והמהירות שלך.", 15f, SOFT))
         key = field("מפתח TomTom", settings.tomTomKey, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS); col.addView(key)
@@ -47,7 +47,6 @@ class MainActivity : Activity() {
 
     private fun refresh() { val ok = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; grant.text = if (ok) "הרשאת מיקום פעילה ✓" else "אשר מיקום ונתוני רכב" }
     private fun save() { settings.tomTomKey = key.text.toString(); settings.plate = plate.text.toString() }
-    private fun preview(demo: Boolean) { save(); startActivity(Intent(this, PreviewActivity::class.java).putExtra("demo", demo)) }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun round(c: Int) = GradientDrawable().apply { setColor(c); cornerRadius = dp(12).toFloat() }

@@ -12,7 +12,7 @@ export class Road {
     this.lanes = 3; this.median = 1.6; this.shoulder = 2.8; this.urban = 0.3; this.egoLane = 1; this.egoLat = 7;
     this.px = new Float32Array(COUNT); this.pz = new Float32Array(COUNT); this.ph = new Float32Array(COUNT);
     this.uniforms = {
-      uLanes: { value: 3 }, uMedian: { value: 1.6 }, uShoulder: { value: 2.8 }, uWet: { value: 0 }, uUrban: { value: 0.3 },
+      uLanes: { value: 3 }, uMedian: { value: 1.6 }, uShoulder: { value: 2.8 }, uWet: { value: 0 }, uFine: { value: 1 }, uUrban: { value: 0.3 },
       uRefl: { value: null }, uReflMat: { value: new THREE.Matrix4() }, uReflOn: { value: 0 }, uNoise: { value: noise }, uTime: { value: 0 }, uRain: { value: 0 },
       uAsph: { value: tex.asphalt }, uAsphN: { value: tex.asphalt_n }, uPav: { value: tex.pavers }, uPavN: { value: tex.pavers_n }, uGrav: { value: tex.gravel }, uDry: { value: tex.dry },
     };
@@ -36,6 +36,8 @@ export class Road {
   }
   clearGeometry() { this.curv.clear(); }
   laneCenter(lane, dir = 1) { return dir * (this.median + 0.5 + (lane + 0.5) * LANE); }
+  /** The lane our car takes up; none while it is parked on the shoulder. */
+  get taken() { return this.pulled ? -1 : this.egoLane; }
   get rightEdge() { return this.median + 0.5 + this.lanes * LANE; }
 
   configure({ lanes, divided, urban, shoulder }) {
@@ -49,7 +51,7 @@ export class Road {
     this.urban = damp(this.urban, this.targetUrban ?? this.urban, 0.4, dt);
     this.shoulder = damp(this.shoulder, this.targetShoulder ?? this.shoulder, 0.6, dt);
     this.egoLane = clamp(this.egoLane, 0, this.lanes - 1);
-    this.egoLat = damp(this.egoLat, this.laneCenter(this.egoLane), 0.9, dt);
+    this.egoLat = damp(this.egoLat, this.pulled ? this.rightEdge + 1.35 : this.laneCenter(this.egoLane), 0.9, dt);
     const base = Math.floor(this.s / DS), frac = this.s / DS - base;
     this.base = base - BEHIND;
     for (const k of this.curv.keys()) if (k < this.base - 4) this.curv.delete(k);
@@ -114,7 +116,7 @@ export class Road {
         .replace('#include <project_vertex>', '#include <project_vertex>\nvRoad = uv; vWP = (modelMatrix * vec4(transformed,1.)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
         varying vec2 vRoad; varying vec3 vWP;
-        uniform float uLanes,uMedian,uShoulder,uWet,uUrban,uReflOn,uTime,uRain; uniform sampler2D uRefl,uNoise,uAsph,uAsphN,uPav,uPavN,uGrav,uDry; uniform mat4 uReflMat;
+        uniform float uFine,uLanes,uMedian,uShoulder,uWet,uUrban,uReflOn,uTime,uRain; uniform sampler2D uRefl,uNoise,uAsph,uAsphN,uPav,uPavN,uGrav,uDry; uniform mat4 uReflMat;
         float gWet, gPud;
         float line(float x,float c,float w){ float a=fwidth(x); return 1.-smoothstep(w*.5-a*.5,w*.5+a,abs(x-c)); }
         float dash(float v,float on,float per){ float m=mod(v,per), a=fwidth(v); if(a>per*.5) return on/per; return smoothstep(0.,a,m)*(1.-smoothstep(on-a*.5,on+a,m)); }`)
@@ -129,8 +131,8 @@ export class Road {
         // Repairs: rectangular patches with tarred edges, sealed cracks and the joint between paving passes.
         vec2 pc=vec2(floor(lx/3.6),floor(vRoad.y/23.)); float ph1=fract(sin(dot(pc,vec2(17.3,61.7)))*43758.5), ph2=fract(ph1*57.3); vec2 pq=vec2(fract(lx/3.6),fract(vRoad.y/23.)); vec2 lo=vec2(.08+.3*ph2,.1+.3*ph1), hi=vec2(.62+.3*ph1,.35+.5*ph2);
         vec2 dq=max(lo-pq,pq-hi)*vec2(3.6,23.); float pd=max(dq.x,dq.y); float pon=step(.80,ph1); asphalt*=mix(1.,.70,pon*smoothstep(.02,-.02,pd)); asphalt*=1.-.55*pon*smoothstep(.07,.02,abs(pd))*(1.-fa);
-        float crack=smoothstep(.007,.0,abs(texture2D(uNoise,vRoad*.045).a-.5))*smoothstep(.60,.68,n1); asphalt*=1.-.38*crack*(1.-smoothstep(25.,60.,dist));
-        float skid=smoothstep(.62,.72,texture2D(uNoise,vec2(floor(lx/1.8)*.37,vRoad.y*.008)).g)*exp(-pow((abs(inLane)-.24)*18.,2.)); asphalt*=1.-.35*skid;
+        float crack=0., skid=0.; if(uFine>.5){ crack=smoothstep(.007,.0,abs(texture2D(uNoise,vRoad*.045).a-.5))*smoothstep(.60,.68,n1); asphalt*=1.-.38*crack*(1.-smoothstep(25.,60.,dist));
+        skid=smoothstep(.62,.72,texture2D(uNoise,vec2(floor(lx/1.8)*.37,vRoad.y*.008)).g)*exp(-pow((abs(inLane)-.24)*18.,2.)); asphalt*=1.-.35*skid; }
         float wear=clamp(.62+.45*smoothstep(.2,.6,n2)-.5*smoothstep(1.35,1.9,pa.g)*(1.-fa)-.25*track*n1,0.,1.);
         float inRoad=step(0.,lx)*step(lx,W);
         float lid=lx/3.6, k=floor(lid+.5);
@@ -141,10 +143,10 @@ export class Road {
         vec3 col=mix(asphalt,vec3(.66),max(max(lanes,edgeL),center)*wear);
         col=mix(col,mix(vec3(.62,.38,.035),vec3(.6),uUrban),edgeR*wear); // Israeli yellow shoulder line
         float pave=smoothstep(outer,outer+.03,lx)*uUrban;             // sidewalk tiles
-        col=mix(col,mix(texture2D(uPav,vRoad*.7).rgb*2.1,vec3(.24,.22,.19),fa*.5)*(.85+.3*n1),pave);
-        float gravel=smoothstep(outer,outer+.5,lx)*(1.-uUrban); vec3 gv=mix(texture2D(uGrav,vRoad*.55).rgb*vec3(2.6,3.1,3.6),texture2D(uDry,vRoad*.3).rgb*vec3(.45,.5,.5),smoothstep(.35,.65,n1)); col=mix(col,gv,gravel);
+        if(uUrban>.01) col=mix(col,mix(texture2D(uPav,vRoad*.7).rgb*2.1,vec3(.24,.22,.19),fa*.5)*(.85+.3*n1),pave);
+        float gravel=smoothstep(outer,outer+.5,lx)*(1.-uUrban); if(gravel>.0){ vec3 gv=mix(texture2D(uGrav,vRoad*.55).rgb*vec3(2.6,3.1,3.6),texture2D(uDry,vRoad*.3).rgb*vec3(.45,.5,.5),smoothstep(.35,.65,n1)); col=mix(col,gv,gravel); }
         float med=(1.-smoothstep(uMedian-.05,uMedian,ax))*step(.3,uMedian); col=mix(col,vec3(.2,.19,.175)*(.8+.4*n1),med);
-        gPud=smoothstep(.50,.66,texture2D(uNoise,vRoad*.05+.31).r+.10*track)*smoothstep(.25,.9,uWet);
+        gPud=uWet<.01?0.:smoothstep(.50,.66,texture2D(uNoise,vRoad*.05+.31).r+.10*track)*smoothstep(.25,.9,uWet);
         gWet=uWet*(1.-.5*gravel); 
         col*=1.-.52*gWet;
         diffuseColor.rgb=col;`)
@@ -152,9 +154,9 @@ export class Road {
         .replace('#include <normal_fragment_maps>', `
         float near=1.-smoothstep(10.,55.,length(vWP));
         vec2 pn=texture2D(uPavN,vRoad*.7).rg; vec2 gr=mix((an.rg-.5)*1.25,(pn-.5)*1.3,pave)*mix(near,1.,.15)*(1.-.55*gWet)*(1.-gPud);
-        vec2 rp=vRoad*3.; vec2 cell=floor(rp); float hh=fract(sin(dot(cell,vec2(12.9,78.2)))*43758.5);
+        if(uRain>.01){ vec2 rp=vRoad*3.; vec2 cell=floor(rp); float hh=fract(sin(dot(cell,vec2(12.9,78.2)))*43758.5);
         float ph=fract(uTime*1.6+hh); vec2 dd=fract(rp)-.5; float rr=length(dd);
-        gr+=dd/max(rr,.02)*sin((rr-ph*.5)*50.)*exp(-abs(rr-ph*.5)*16.)*(1.-ph)*uRain*.35*near*(.25+gPud);
+        gr+=dd/max(rr,.02)*sin((rr-ph*.5)*50.)*exp(-abs(rr-ph*.5)*16.)*(1.-ph)*uRain*.35*near*(.25+gPud); }
         vec3 wn=normalize(vec3(gr.x,1.,gr.y)); normal=normalize((viewMatrix*vec4(wn,0.)).xyz);`)
         .replace('#include <opaque_fragment>', `
         if(uReflOn>.5){
@@ -176,7 +178,7 @@ export class Road {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vR; uniform sampler2D uNoise;').replace('#include <map_fragment>', `#include <map_fragment>
         float jt=abs(fract(vR.y/6.)-.5)*6.; diffuseColor.rgb=mix(vec3(dot(diffuseColor.rgb,vec3(.33))),diffuseColor.rgb,.5)*(1.-.7*smoothstep(.025,.01,jt)); // joints, drips and tyre scuffs
         float drip=texture2D(uNoise,vec2(vR.y*.6,vR.z*.05)).r; diffuseColor.rgb*=.62+.5*drip; diffuseColor.rgb*=mix(.55,1.,smoothstep(0.,.35,vR.z+texture2D(uNoise,vR.yy*vec2(.2,.0)).g*.2));`); };
-    this.rail = this.#strip(7, steel); this.jersey = this.#strip(6, concrete);
+    this.rail = this.#strip(7, steel); this.railL = this.#strip(7, steel); this.jersey = this.#strip(6, concrete);
     this.rail.castShadow = false; this.jersey.castShadow = true;
     this.curbR = this.#strip(3, concrete);
   }
@@ -188,7 +190,8 @@ export class Road {
     // Steel W-beam beside the shoulder on open roads; sinks away in town.
     const sink = this.urban > 0.25 ? -1.2 : 0, X = edge + 0.55;
     const W = [[0.02, 0.42], [-0.06, 0.48], [-0.06, 0.54], [0.02, 0.6], [-0.06, 0.66], [-0.06, 0.72], [0.02, 0.78]];
-    this.#fill(this.rail, (j) => [X + W[j][0], W[j][1] + sink, -0.95, 0.3]);
+    this.#fill(this.rail, (j) => [X + W[j][0], W[j][1] + sink, -0.95, 0.3]); this.rail.visible = this.railL.visible = !sink; this.railL.visible &&= this.median > 0.5;
+    if (this.railL.visible) this.#fill(this.railL, (j) => [-X - W[j][0], W[j][1], 0.95, 0.3]);
     const m = this.median, tall = m > 0.5 ? 1 : 0, hgt = lerp(0.95, 0.2, this.urban) * tall, b = lerp(0.3, m, this.urban), t = lerp(0.09, m - 0.05, this.urban);
     const J = [[-b, 0, -1, 0.2], [-t - 0.02, hgt * 0.4, -1, 0.3], [-t, hgt, -0.5, 0.9], [t, hgt, 0.5, 0.9], [t + 0.02, hgt * 0.4, 1, 0.3], [b, 0, 1, 0.2]];
     this.#fill(this.jersey, (j) => J[j]); this.jersey.visible = tall > 0;

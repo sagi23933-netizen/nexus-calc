@@ -31,7 +31,7 @@ class CarSurface(private val car: CarContext) : SurfaceCallback {
             val d = car.getSystemService(DisplayManager::class.java).createVirtualDisplay("ZeekrSelf", c.width, c.height, c.dpi, surface, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION)
             display = d
             window = object : Presentation(car, d.display) {
-                override fun onCreate(s: Bundle?) { super.onCreate(s); getWindow()?.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED); engine = EngineView(context, "").also { setContentView(it) } }
+                override fun onCreate(s: Bundle?) { super.onCreate(s); getWindow()?.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED); engine = EngineView(context, "?surface").also { setContentView(it) } }
             }.also { it.show() }
             engine?.configure(Settings(car)); area?.let { engine?.setVisibleArea(it, width, height) }
             telemetry = Telemetry(car) { engine?.push(it) }.also { it.start() }

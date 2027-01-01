@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clamp, curve, lerp, smooth } from './util.js';
+import { lighter } from './assets.js';
 import RIM from './rim.json';
 import { EMBLEM, metal, paintWord, wordGeometry } from './lettering.js';
 
@@ -183,7 +184,17 @@ function wheel() {
   const hub = w - 0.05; add(g, new THREE.CylinderGeometry(0.031, 0.033, 0.03, 32).rotateX(H), dark, 0, 0, hub + 0.008); for (let k = 0; k < 5; k++) { const a = (k * 2 * Math.PI) / 5 + 1.78; add(g, new THREE.CylinderGeometry(0.0095, 0.0095, 0.022, 6).rotateX(H), steel, Math.cos(a) * 0.055, Math.sin(a) * 0.055, hub + 0.006); }
   const lc = document.createElement('canvas'); lc.width = 128; lc.height = 32; const lg = lc.getContext('2d'); lg.fillStyle = '#dfe3e7'; lg.font = '700 24px "Heebo Variable", sans-serif'; lg.textAlign = 'center'; lg.textBaseline = 'middle'; lg.letterSpacing = '4px'; paintWord(lg, 'ZEEKR', 9, 8, 15); const lt = new THREE.CanvasTexture(lc); lt.colorSpace = THREE.SRGBColorSpace; add(g, new THREE.PlaneGeometry(0.042, 0.0105), new THREE.MeshStandardMaterial({ map: lt, transparent: true, metalness: 0.6, roughness: 0.3 }), 0, 0, hub + 0.0245);
   add(fixed, new THREE.CylinderGeometry(0.19, 0.19, 0.026, 56).rotateX(H), steel, 0, 0, 0.0); add(fixed, new THREE.CylinderGeometry(0.085, 0.085, 0.05, 32).rotateX(H), dark, 0, 0, 0.012); const cs = new THREE.Shape(); cs.absarc(0, 0, 0.215, -0.42, 0.42); cs.absarc(0, 0, 0.13, 0.42, -0.42, true); add(fixed, new THREE.ExtrudeGeometry(cs, { depth: 0.07, bevelEnabled: true, bevelSize: 0.006, bevelThickness: 0.006, bevelSegments: 2 }).rotateZ(Math.PI - 0.1), cal, 0, 0, -0.03);
-  return { g, fixed };
+  compact(g); compact(fixed); return { g, fixed, main: [rubber, dark, cut] };
+}
+
+/** Join what shares a material: one draw call instead of many, same picture. */
+function compact(group) {
+  const by = new Map(), list = group.children.filter((m) => m.isMesh && !Array.isArray(m.material) && !m.material.map && !m.children.length && m.renderOrder === 0 && m.layers.mask === 1);
+  for (const m of list) { const k = `${m.material.uuid}${m.castShadow}`; by.has(k) ? by.get(k).push(m) : by.set(k, [m]); }
+  for (const l of by.values()) if (l.length > 1) {
+    const g = mergeGeometries(l.map((m) => { m.updateMatrix(); const g = new THREE.BufferGeometry(); for (const a of ['position', 'normal']) g.setAttribute(a, new THREE.BufferAttribute(Float32Array.from(m.geometry.attributes[a].array), 3)); g.setIndex(m.geometry.index ? Array.from(m.geometry.index.array) : Array.from({ length: g.attributes.position.count }, (_, i) => i)); return g.applyMatrix4(m.matrix); }));
+    const one = new THREE.Mesh(g, l[0].material); one.castShadow = l[0].castShadow; group.add(one); for (const m of l) { group.remove(m); m.geometry.dispose(); }
+  }
 }
 
 function label(w, h, draw) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
@@ -198,8 +209,9 @@ function plateTexture(text) {
 export function buildHero() {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
   const col = () => ({ value: new THREE.Color(0, 0, 0) }), [tm, tl] = detailMaps(), u = { uMat: { value: tm }, uLit: { value: tl }, uTail: col(), uBrake: col(), uDrl: col(), uHead: col(), uInd: { value: new THREE.Vector2() }, uCube: { value: null }, uLive: { value: 0 }, uCap: { value: 3 } };
-  const skin = new THREE.Mesh(surfaces(), bodyMaterial(u)); skin.castShadow = true; body.add(skin);
-  { const g = skin.geometry, P = g.attributes.position, I = g.index.array, k = []; for (let i = 0; i < I.length; i += 3) if (P.getY(I[i]) > 0.99) k.push(I[i], I[i + 1], I[i + 2]); const w = new THREE.BufferGeometry(); w.setAttribute('position', P); w.setAttribute('normal', g.attributes.normal); w.setIndex(k); const pane = new THREE.Mesh(w, bodyMaterial(u, true)); pane.renderOrder = 1; body.add(pane); }
+  const skin = new THREE.Mesh(surfaces(), bodyMaterial(u)); skin.castShadow = true; body.add(skin); let lod, ghost;
+  { const g = skin.geometry, P = g.attributes.position, I = g.index.array, k = []; for (let i = 0; i < I.length; i += 3) if (P.getY(I[i]) > 0.99) k.push(I[i], I[i + 1], I[i + 2]); const w = new THREE.BufferGeometry(); w.setAttribute('position', P); w.setAttribute('normal', g.attributes.normal); w.setIndex(k); const pane = new THREE.Mesh(w, bodyMaterial(u, true)); pane.renderOrder = 1; body.add(pane);
+    const lowSkin = lighter(g, 0.3), lowPane = lighter(w, 0.3); lod = (n) => { skin.geometry = n ? lowSkin : g; pane.geometry = n ? lowPane : w; }; ghost = new THREE.Mesh(lowSkin, skin.material); ghost.layers.set(1); body.add(ghost); }
   const gloss = new THREE.MeshPhysicalMaterial({ color: 0x050607, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 1.15, side: THREE.DoubleSide }), satin = new THREE.MeshStandardMaterial({ color: 0x060708, roughness: 0.55, side: THREE.DoubleSide }), black = new THREE.MeshStandardMaterial({ color: 0x020202, roughness: 1, side: THREE.DoubleSide }), silver = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, metalness: 0.9, roughness: 0.25 });
   const add = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); body.add(m); return m; };
   // Floor and wheel housings.
@@ -251,8 +263,8 @@ export function buildHero() {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); const f = g.toNonIndexed(); f.computeVertexNormals(); add(f, gloss);
   }
   // Wheels.
-  const wheels = []; for (const s of [-1, 1]) for (const [z, front] of [[-AX, true], [AX, false]]) { const piv = new THREE.Group(), spin = new THREE.Group(), face = new THREE.Group(), w = wheel(); spin.add(w.g); face.add(spin, w.fixed); face.rotation.y = s * H; piv.position.set(s * HERO.track, HERO.wr, z); piv.add(face); root.add(piv); wheels.push({ piv, spin, front, side: s }); if (!front && s > 0) w.fixed.rotation.y = 0; }
+  const wheels = []; for (const s of [-1, 1]) for (const [z, front] of [[-AX, true], [AX, false]]) { const piv = new THREE.Group(), spin = new THREE.Group(), face = new THREE.Group(), w = wheel(); spin.add(w.g); face.add(spin, w.fixed); face.rotation.y = s * H; piv.position.set(s * HERO.track, HERO.wr, z); piv.add(face); root.add(piv); wheels.push({ piv, spin, front, side: s, main: w.main }); if (!front && s > 0) w.fixed.rotation.y = 0; }
   // Soft occlusion on the ground.
   const contact = new THREE.Mesh(new THREE.PlaneGeometry(2.5, 5.5).rotateX(-H), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, vertexShader: 'varying vec2 v; void main(){ v=(uv*2.-1.)*vec2(1.25,2.75); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; void main(){ vec2 d=max(abs(v)-vec2(.70,2.05),0.); float a=.86*pow(max(0.,1.-length(d)/.55),1.8); gl_FragColor=vec4(0.,0.,0.,a); }' })); contact.position.y = 0.016; contact.renderOrder = 2; root.add(contact);
-  return { root, body, wheels, mats, u, contact, setPlate(t) { const n = plateTexture(t); mats.plate.map.dispose(); mats.plate.map = mats.plate.emissiveMap = n; mats.plate.needsUpdate = true; } };
+  compact(body); return { root, body, wheels, mats, u, contact, ghost, detail: lod, fixtures: wheels.flatMap((w) => w.spin.children[0].children.filter((m) => w.main.includes(m.material))), setPlate(t) { const n = plateTexture(t); mats.plate.map.dispose(); mats.plate.map = mats.plate.emissiveMap = n; mats.plate.needsUpdate = true; } };
 }
