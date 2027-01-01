@@ -80,12 +80,15 @@ test('the menu says why live traffic is missing, and a new key is tried at once'
   try { const t = Date.now(); f.tick(t); await wait(); assert.deepEqual(line(2).slice(1), ['bad', reason(403)]); assert.equal(line(1)[1], 'bad'); f.tick(t + 100); await wait(); assert.equal(asked, 1); code = 0; f.retry('flow'); f.tick(t + 200); await wait(); f.tick(t + 300); assert.equal(asked, 2); assert.equal(line(2)[1], 'ok'); assert.match(line(2)[2], /40/);
     w.key = ''; assert.equal(line(2)[1], 'bad'); w.pos = null; assert.equal(line(0)[1], 'wait'); w.perm = false; assert.equal(line(0)[1], 'bad'); } finally { globalThis.fetch = real; }
 });
-test('quality: an even 30 before a softer picture, full recovery on a fast screen, and a fixed choice is obeyed', () => {
-  const run = (q, fps, sec) => { for (let t = 0; t < sec; t += 1 / fps) q.measure(1 / fps); }; let n = 0; const q = new Quality(2, null, () => n++);
-  run(q, 10, 4); assert.ok(q.level >= 3); run(q, 10, 12); assert.equal(q.level, LEVELS.length - 1); assert.ok(n >= 2);
-  const up = new Quality(3, null, () => {}); run(up, 60, 40); assert.equal(up.level, 0); const fixed = new Quality(2, 1, () => {}); run(fixed, 8, 20); assert.equal(fixed.level, 1);
-  const half = new Quality(2, null, () => {}); run(half, 35, 5); assert.equal(half.half, true); assert.equal(half.level, 2); assert.equal(half.skip(1000), false); assert.equal(half.skip(1016), true); assert.equal(half.skip(1033), false); run(half, 30, 40); assert.equal(half.level, 2);
-  assert.ok(LEVELS[2].h >= 1080); assert.ok(LEVELS.slice(0, 5).every((l) => l.hero === 0), 'the car itself keeps every detail');
+test('quality: drops detail only when that helps, comes back, and is not fooled by a hiccup', () => {
+  // A machine that needs cost[level] milliseconds for a frame and shows at most `cap` a second.
+  const run = (q, cost, sec, cap = 60, hiccup = 0) => { let ms = 0; for (let t = 0, i = 0; t < sec; i++) { const dt = Math.max(1 / cap, (Array.isArray(cost) ? cost[q.level] : cost) / 1000, hiccup && i % hiccup === 0 ? 0.25 : 0); t += dt; ms += dt * 1000; if (!q.skip(ms)) { q.measure((ms - (q.at ?? ms)) / 1000 || dt); q.at = ms; } } return q; }, make = (l = 2, fixed = null) => new Quality(l, fixed, () => {});
+  assert.equal(run(make(), 5, 60).level, 0, 'a fast phone gets the best picture'); assert.equal(run(make(), 5, 60, 60, 90).level, 0, 'a hiccup now and then changes nothing');
+  const slow = run(make(), [60, 50, 40, 30, 20, 13], 40); assert.ok(slow.level >= 4); const capped = run(make(), 5, 90, 30); assert.ok(capped.level <= 2, 'a screen that shows 30 a second costs no sharpness'); assert.equal(capped.half, false); assert.ok(capped.wall > 28);
+  const busy = run(make(), 45, 60); assert.ok(busy.level <= 2, 'when the picture is not what takes the time it stays sharp'); const back = run(make(), [200, 200, 200, 200, 100, 80], 12); assert.ok(back.level >= 4); run(back, 5, 90); assert.equal(back.level, 0, 'a slow start is forgotten');
+  const even = run(make(), [50, 40, 32, 26, 22, 21], 30); assert.ok(even.level >= 4); const edge = make(4); let swaps = 0; edge.apply = () => swaps++; run(edge, [30, 25, 22, 21, 15, 12], 300); assert.ok(swaps < 16, `no endless to and fro: ${swaps}`);
+  assert.equal(run(make(2, 1), 90, 20).level, 1); const hot = run(make(), 5, 30); hot.heat(3); run(hot, 5, 60); assert.equal(hot.level, 3); hot.heat(0); run(hot, 5, 90); assert.equal(hot.level, 0);
+  assert.ok(LEVELS.slice(0, 4).every((l) => l.h >= 1080)); assert.ok(LEVELS.slice(0, 5).every((l) => l.hero === 0), 'the car itself keeps every detail');
 });
 test('without fixes, as in a tunnel, the car stays on its road', () => {
   const P = { lat: 32.1, lon: 34.8 }, t = new Track(), w = { pos: { ...P, heading: 0 }, show: 20, yaw: 0 }; t.update(w, 0.05); const R = 300, at = () => { const [x, y] = project(t.here.lat, t.here.lon, P); return { x, y, a: Math.atan2(y, R - x) }; }; // a bend to the right, 300 m wide

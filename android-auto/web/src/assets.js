@@ -53,10 +53,12 @@ function flatten(root, name) {
   return [...by.values()].map(({ list, ...r }) => ({ ...r, geo: list.length > 1 ? mergeGeometries(list) : list[0] }));
 }
 
-export async function loadAssets(aniso, progress = () => {}) {
-  await Promise.all([MeshoptDecoder.ready, MeshoptSimplifier.ready]); const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), tl = new THREE.TextureLoader();
+/** The picture is unpacked beside the main thread, so that handing it to the graphics chip takes no time. */
+const picture = async (url) => { const b = await createImageBitmap(await (await fetch(url)).blob(), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }), t = new THREE.Texture(b); t.flipY = false; t.needsUpdate = true; return t; };
+export async function loadAssets(aniso, progress = () => {}, early = () => {}) {
+  await Promise.all([MeshoptDecoder.ready, MeshoptSimplifier.ready]); const gl = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const out = { models: {}, tex: {} }; let done = 0; const total = MODELS.length + COLOR.length + DATA.length + 2, tick = () => progress(++done / total);
-  const tex = async (n, srgb, ext = 'jpg') => { const t = await tl.loadAsync(base(`t/${n}.${ext}`)); t.wrapS = t.wrapT = ext === 'jpg' ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; out.tex[n] = t; tick(); };
+  const tex = async (n, srgb, ext = 'jpg') => { const t = await picture(base(`t/${n}.${ext}`)); t.wrapS = t.wrapT = ext === 'jpg' ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = aniso; if (srgb) t.colorSpace = THREE.SRGBColorSpace; out.tex[n] = t; early(t); tick(); };
   const jobs = [...MODELS.map((n) => async () => { const parts = (out.models[n] = flatten((await gl.loadAsync(base(`m/${n}.glb`))).scene, n)); if (THICK[n]) parts.filter((p) => p.role === 'leaf').forEach((p) => thicken(p.geo, THICK[n])); tick(); }), ...COLOR.map((n) => () => tex(n, true)), ...DATA.map((n) => () => tex(n, false)), () => tex('tuft', true, 'webp'), async () => { out.sky = await (await fetch(base('s/sky.json'))).json(); tick(); }];
   await Promise.all([0, 1, 2, 3].map(async () => { while (jobs.length) await jobs.shift()(); })); return out;
 }

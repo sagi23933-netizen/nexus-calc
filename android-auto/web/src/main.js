@@ -4,6 +4,7 @@ import '@fontsource/arimo/latin-ext-700.css';
 import '@fontsource/noto-sans-arabic/arabic-700.css';
 import './style.css';
 import * as THREE from 'three';
+import './crisp.js';
 import { Post } from './post.js';
 import { Quality } from './quality.js';
 import { noiseTexture } from './noise.js';
@@ -39,10 +40,10 @@ const host = window.CarHost, query = new URLSearchParams(location.search);
 const world = { speed: 0, show: 0, accel: 0, accelRaw: null, yaw: 0, headDeg: 0, pos: null, here: null, source: null, gx: 0, road: null, key: '', perm: null, traffic: { live: false, current: null, free: 90 }, weather: { code: 1, temp: null, cloud: 0.2, rain: 0, vis: 20000, wind: 2 } };
 
 const canvas = document.getElementById('view');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance' }); renderer.debug.checkShaderErrors = !import.meta.env.PROD; canvas.addEventListener('webglcontextlost', () => { if (host) location.reload(); });
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.info.autoReset = false;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(46, 16 / 9, 0.3, 1500), noise = noiseTexture();
-const bar = document.getElementById('load'), assets = await loadAssets(Math.min(8, renderer.capabilities.getMaxAnisotropy()), (p) => bar?.style.setProperty('--p', p));
+const bar = document.getElementById('load'), assets = await loadAssets(Math.min(8, renderer.capabilities.getMaxAnisotropy()), (p) => bar?.style.setProperty('--p', p), (t) => renderer.initTexture(t));
 const sky = new Sky(renderer, scene, noise, assets.sky), glows = new Glows(scene), road = new Road(noise, assets.tex), rain = new Rain(scene); scene.add(road.group);
 const scenery = new Scenery(road, noise, glows, renderer.capabilities.getMaxAnisotropy(), assets); scene.add(scenery.group);
 const traffic = new Traffic(road, glows, assets.models); scene.add(traffic.group); for (const m of new Set(traffic.all.flatMap((t) => t.parts.map((q) => q.mat)))) veiled(through(m, scenery.u, 0.62));
@@ -98,7 +99,8 @@ const MODES = ['above', 'chase', 'low', 'front', 'top']; let mode = 0, still = 0
 const quality = new Quality(host ? 2 : 0, query.has('q') ? +query.get('q') : null, () => resize());
 function resize() {
   const w = innerWidth, h = innerHeight, q = quality.now; drive.layout(w, h); city.resize(w, h, Math.min(devicePixelRatio, 1.5)); city.q = q.h > 600 ? 1536 : 1152;
-  const pr = Math.min(devicePixelRatio, q.h / Math.min(w, h)), W = Math.round(w * pr), Hh = Math.round(h * pr); renderer.setPixelRatio(1); renderer.setSize(W, Hh, false); post.setSize(W, Hh, q.samples); lens.uSharp.value = q.sharp; refl.setSize(Math.max(8, Math.round(W * q.mirror)), Math.max(8, Math.round(Hh * q.mirror))); camera.aspect = w / h;
+  const full = Math.min(devicePixelRatio, 1440 / Math.min(w, h)), pr = Math.min(full, q.h / Math.min(w, h)), W = Math.round(w * pr), Hh = Math.round(h * pr); // the screen itself always gets every pixel it has; only the world behind the signs may be drawn smaller
+  renderer.setPixelRatio(1); renderer.setSize(Math.round(w * full), Math.round(h * full), false); post.setSize(W, Hh, q.samples, canvas.width, canvas.height); lens.uSharp.value = q.sharp; refl.setSize(Math.max(8, Math.round(W * q.mirror)), Math.max(8, Math.round(Hh * q.mirror))); camera.aspect = w / h;
   traffic.reach = q.cars; scenery.reach = q.plants; scenery.far = q.far; hero.detail(q.hero); q.trees ? mirror.layers.enable(3) : mirror.layers.disable(3);
   const sh = sky.sun.shadow; if (sh.mapSize.x !== q.shadow) { sh.mapSize.set(q.shadow, q.shadow); sh.map?.dispose(); sh.map = null; } sh.normalBias = 90 / q.shadow; road.uniforms.uFine.value = q.fine ? 1 : 0;
   glows.h = Hh;

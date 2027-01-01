@@ -160,7 +160,7 @@ export class Road {
         float ax=abs(vRoad.x), inner=uMedian+.5, lx=ax-inner, W=uLanes*3.6, outer=W+mix(vRow.w,.3,none);
         float n1=texture2D(uNoise,vRoad*.1).r, n2=texture2D(uNoise,vRoad*1.7).g, n3=texture2D(uNoise,vec2(vRoad.x*.9,vRoad.y*.02)).b;
         // Photographed asphalt at two scales, rotated against each other so that it never visibly repeats.
-        vec2 ua=vRoad*.27, ub=mat2(.829,-.559,.559,.829)*vRoad*.083; vec3 pa=texture2D(uAsph,ua).rgb/.098, pb=texture2D(uAsph,ub).rgb/.098; float dist=length(vWP), fa=smoothstep(18.,70.,dist);
+        vec2 ua=vRoad*.27, ub=mat2(.829,-.559,.559,.829)*vRoad*.083; vec3 pa=texture2D(uAsph,ua,-.6).rgb/.098, pb=texture2D(uAsph,ub).rgb/.098; float dist=length(vWP), fa=smoothstep(18.,70.,dist);
         float patchy=texture2D(uNoise,vRoad*vec2(.03,.011)).r; vec3 asphalt=vec3(.094,.095,.098)*mix(pa,vec3(1.),fa*.6)*mix(vec3(1.),pb,.45)*(.80+.42*patchy);
         float inLane=fract(lx/3.6)-.5; // polished wheel tracks and the oil stripe between them
         float track=exp(-pow((abs(inLane)-.24)*9.,2.)); asphalt*=1.+.14*track*(.4+n3); asphalt*=1.-.20*exp(-pow(inLane*8.,2.))*(.5+n3);
@@ -179,14 +179,14 @@ export class Road {
         vec3 col=mix(asphalt,vec3(.66),max(max(lanes,edgeL),center)*wear);
         col=mix(col,mix(vec3(.62,.38,.035),vec3(.6),uUrban),edgeR*wear*marks); // Israeli yellow shoulder line
         float pave=smoothstep(outer,outer+.03,lx)*uUrban;             // sidewalk tiles
-        if(uUrban>.01) col=mix(col,mix(texture2D(uPav,vRoad*.7).rgb*2.1,vec3(.24,.22,.19),fa*.5)*(.85+.3*n1),pave);
+        if(uUrban>.01) col=mix(col,mix(texture2D(uPav,vRoad*.7,-.6).rgb*2.1,vec3(.24,.22,.19),fa*.5)*(.85+.3*n1),pave);
         float gravel=smoothstep(outer,outer+.5,lx)*(1.-uUrban); if(gravel>.0){ vec3 gv=mix(texture2D(uGrav,vRoad*.55).rgb*vec3(2.6,3.1,3.6),texture2D(uDry,vRoad*.3).rgb*vec3(.45,.5,.5),smoothstep(.35,.65,n1)); col=mix(col,gv,gravel); }
         float med=(1.-smoothstep(uMedian-.05,uMedian,ax))*step(.3,uMedian)*(1.-step(.3,vOpen.z)); col=mix(col,vec3(.2,.19,.175)*(.8+.4*n1),med);
         gPud=uWet<.01?0.:smoothstep(.50,.66,texture2D(uNoise,vRoad*.05+.31).r+.10*track)*smoothstep(.25,.9,uWet);
         gWet=uWet*(1.-.5*gravel); 
         col*=1.-.52*gWet;
         diffuseColor.rgb=col;`)
-        .replace('#include <roughnessmap_fragment>', `vec3 an=texture2D(uAsphN,ua).rgb; float roughnessFactor=mix(mix(.72+.25*an.b-.12*track,.95,max(pave,gravel)),.34,gWet); roughnessFactor=mix(roughnessFactor,.05,gPud);`)
+        .replace('#include <roughnessmap_fragment>', `vec3 an=texture2D(uAsphN,ua,-.5).rgb; float roughnessFactor=mix(mix(.72+.25*an.b-.12*track,.95,max(pave,gravel)),.34,gWet); roughnessFactor=mix(roughnessFactor,.05,gPud);`)
         .replace('#include <normal_fragment_maps>', `
         float near=1.-smoothstep(10.,55.,length(vWP));
         vec2 pn=texture2D(uPavN,vRoad*.7).rg; vec2 gr=mix((an.rg-.5)*1.25,(pn-.5)*1.3,pave)*mix(near,1.,.15)*(1.-.55*gWet)*(1.-gPud);
