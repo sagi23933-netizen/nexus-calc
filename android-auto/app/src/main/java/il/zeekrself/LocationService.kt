@@ -20,7 +20,8 @@ class LocationService : Service() {
         return START_NOT_STICKY
     }
     companion object {
-        fun start(c: Context) { try { c.startForegroundService(Intent(c, LocationService::class.java)) } catch (e: Exception) { Log.w("LocationService", "not started: ${e.message}") } }
+        /** An ordinary start: when the system refuses the position from the background, the app must go on and not be closed for a broken promise. */
+        fun start(c: Context) { try { c.startService(Intent(c, LocationService::class.java)) } catch (e: Exception) { Log.w("LocationService", "not started: ${e.message}") } }
         fun stop(c: Context) { c.stopService(Intent(c, LocationService::class.java)) }
     }
 }

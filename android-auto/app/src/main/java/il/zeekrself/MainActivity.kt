@@ -23,6 +23,7 @@ class MainActivity : Activity() {
     private lateinit var key: EditText
     private lateinit var plate: EditText
     private lateinit var grant: TextView
+    private lateinit var always: TextView
     private val wanted get() = CAR_PERMISSIONS + if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList()
 
     override fun onCreate(s: Bundle?) {
@@ -31,6 +32,7 @@ class MainActivity : Activity() {
         col.addView(text("Zeekr Self", 30f, Color.WHITE, true)); col.addView(text("הזיקר שלך על הכביש שבו אתה נוסע באמת, עם ניווט, עומס ומזג אוויר חיים.", 16f, SOFT))
         col.addView(button("פתח על מסך הטלפון", ACCENT) { save(); startActivity(Intent(this, PreviewActivity::class.java)) })
         grant = button("", PANEL) { requestPermissions(wanted.toTypedArray(), 1) }; col.addView(grant)
+        always = button("אפשר מיקום תמיד, לפתיחה ישירות מהרכב", PANEL) { requestPermissions(arrayOf(Manifest.permission.ACCESS_BACKGROUND_LOCATION), 2) }; col.addView(always)
         col.addView(text("ניווט ועומס תנועה חי", 19f, Color.WHITE, true)); col.addView(text("המפתח של TomTom (developer.tomtom.com) מפעיל את הניווט, את חיפוש הכתובות ואת העומס שקובע כמה מכוניות רואים. בלי מפתח מוצגים רק הכביש, המפה, המהירות ומזג האוויר.", 15f, SOFT))
         key = field("מפתח TomTom", settings.tomTomKey, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS); col.addView(key)
         col.addView(text("מספר הרכב על הלוחית", 19f, Color.WHITE, true)); plate = field("ריק = לוחית ZEEKR 7GT", settings.plate, InputType.TYPE_CLASS_PHONE); col.addView(plate)
@@ -46,7 +48,7 @@ class MainActivity : Activity() {
     override fun onPause() { save(); super.onPause() }
     override fun onRequestPermissionsResult(c: Int, p: Array<out String>, r: IntArray) { super.onRequestPermissionsResult(c, p, r); refresh() }
 
-    private fun refresh() { val ok = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; grant.text = if (ok) "הרשאת מיקום פעילה ✓" else "אשר מיקום ונתוני רכב" }
+    private fun refresh() { val ok = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; grant.text = if (ok) "הרשאת מיקום פעילה ✓" else "אשר מיקום ונתוני רכב"; always.visibility = if (ok && packageName == "il.zeekrself" && Build.VERSION.SDK_INT >= 29 && checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) != PackageManager.PERMISSION_GRANTED) View.VISIBLE else View.GONE }
     /** Android Auto lists a navigation app only when the phone has the store on record as its installer. */
     private fun fromStore() = try { (if (Build.VERSION.SDK_INT >= 30) packageManager.getInstallSourceInfo(packageName).installingPackageName else @Suppress("DEPRECATION") packageManager.getInstallerPackageName(packageName)) == "com.android.vending" } catch (_: Exception) { true }
     private fun save() { settings.tomTomKey = key.text.toString(); settings.plate = plate.text.toString() }
