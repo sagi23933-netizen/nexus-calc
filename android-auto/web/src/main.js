@@ -8,13 +8,14 @@ import { Road } from './road.js';
 import { buildHero, HERO } from './hero.js';
 import { Traffic, density } from './traffic.js';
 import { Glows, Rain, Sky } from './sky.js';
-import { Scenery } from './scenery.js';
+import { Scenery, through } from './scenery.js';
 import { Feeds } from './feeds.js';
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
 import { loadAssets } from './assets.js';
 import { Streets } from './streets.js';
 import { City } from './city.js';
+import { Gov } from './gov.js';
 import { Signs } from './signs.js';
 import { work } from './work.js';
 import { move, Nav } from './nav.js';
@@ -38,10 +39,10 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(46, 16 / 9
 const bar = document.getElementById('load'), assets = await loadAssets(Math.min(8, renderer.capabilities.getMaxAnisotropy()), (p) => bar?.style.setProperty('--p', p));
 const sky = new Sky(renderer, scene, noise, assets.sky), glows = new Glows(scene), road = new Road(noise, assets.tex), rain = new Rain(scene); scene.add(road.group);
 const scenery = new Scenery(road, noise, glows, renderer.capabilities.getMaxAnisotropy(), assets); scene.add(scenery.group);
-const traffic = new Traffic(road, glows, assets.models); scene.add(traffic.group);
-const streets = new Streets(), place = new Place(streets, assets.tex, scenery.u, scenery.terrain[0].mesh.material, renderer.capabilities.getMaxAnisotropy()); scene.add(place.group); scenery.clear = place.free; const guide = new Guide(road); scene.add(guide.group); const signs = new Signs(road, place); scene.add(signs.group);
+const traffic = new Traffic(road, glows, assets.models); scene.add(traffic.group); for (const m of new Set(traffic.all.flatMap((t) => t.parts.map((q) => q.mat)))) through(m, scenery.u, 0.62);
+const gov = new Gov(), streets = new Streets(), place = new Place(streets, assets.tex, scenery.u, scenery.terrain[0].mesh.material, renderer.capabilities.getMaxAnisotropy()); scene.add(place.group); place.gov = gov; gov.start(); scenery.clear = place.free; const guide = new Guide(road); scene.add(guide.group); const signs = new Signs(road, place); scene.add(signs.group);
 /* Until the map has answered the car stands on a plain dark floor: a road that is not there is never drawn. */
-const stage = new THREE.Mesh(new THREE.CircleGeometry(420, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.42, metalness: 0.1 })); stage.position.y = -0.02; stage.receiveShadow = true; scene.add(stage);
+const stage = new THREE.Mesh(new THREE.CircleGeometry(34, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.55, metalness: 0.1, transparent: true, fog: false, alphaMap: (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d'), g = c.createRadialGradient(128, 128, 20, 128, 128, 127); g.addColorStop(0, '#fff'); g.addColorStop(0.45, '#888'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(cv); })() })); stage.position.y = -0.02; stage.receiveShadow = true; scene.add(stage);
 const hero = buildHero(); scene.add(hero.root);
 const beam = new THREE.SpotLight(0xf2f5ff, 0, 95, 0.5, 0.75, 1.6); beam.position.set(0, 0.75, -2.2); beam.target.position.set(0, -0.3, -22); scene.add(beam, beam.target);
 
@@ -86,7 +87,7 @@ const post = new Post(renderer), lens = post.u;
 
 const feeds = new Feeds(world), hud = new Hud(), track = new Track(), surface = query.has('surface');
 let voice = true; const say = (t) => { if (voice && host?.speak) host.speak(t); };
-const nav = new Nav(world, { say, note: (t) => drive.toast(t), store }), city = new City(streets, world, nav, document.getElementById('map')), drive = new Drive({ world, nav, city }), insets = drive.insets; city.attach(canvas); world.saved = store.get('pose');
+const nav = new Nav(world, { say, note: (t) => drive.toast(t), store }), city = new City(streets, world, nav, document.getElementById('map')), drive = new Drive({ world, nav, city, gov, streets }), insets = drive.insets; city.attach(canvas); world.saved = store.get('pose');
 const MODES = ['above', 'chase', 'low', 'front', 'top']; let mode = 0, still = 0, brake = 0, yaw = 0, pitch = 0, roll = 0, steer = 0, clock = null, tick = 0;
 const quality = new Quality(host ? 2 : 0, query.has('q') ? +query.get('q') : null, () => resize());
 function resize() {
@@ -105,7 +106,7 @@ window.engine = {
     if (i) { Object.assign(insets, i); for (const k of 'ltrb') document.documentElement.style.setProperty(`--${k}`, `${insets[k]}px`); resize(); }
     if (r.plate !== undefined) hero.setPlate(r.plate); if (r.pos) world.stale = false; Object.assign(world, r); if (key) { drive.replan(); again = true; }
   },
-  camera() { mode = (mode + 1) % MODES.length; }, nav, city, drive, place, signs, work, streets, line: () => line, toast: (t) => drive.toast(t), back: () => drive.back() || menu.back(), resetTrip() { world.trip = { dist: 0, time: 0, max: 0 }; }, setMode(m) { mode = Math.max(0, MODES.indexOf(m)); },
+  camera() { mode = (mode + 1) % MODES.length; }, nav, city, drive, place, gov, signs, work, streets, line: () => line, toast: (t) => drive.toast(t), back: () => drive.back() || menu.back(), resetTrip() { world.trip = { dist: 0, time: 0, max: 0 }; }, setMode(m) { mode = Math.max(0, MODES.indexOf(m)); },
   world, road, traffic, sky, now: null, ready: false, quality,
 };
 let repop = true; const cam = new THREE.Vector3(0, 2.3, 8), tgt = new THREE.Vector3(0, 1, -6), CP = new THREE.Vector3(), CT = new THREE.Vector3(), V0 = new THREE.Vector3(0, 0.9, 0);
@@ -144,7 +145,7 @@ function step(dt, t) {
 
   const lat = world.pos?.lat ?? 32.07, lon = world.pos?.lon ?? 34.79, we = world.weather, head = line ? road.heading : (world.headDeg * Math.PI) / 180; wet = damp(wet, clamp(we.rain > 0.05 ? 0.55 + we.rain * 0.16 : 0), snap ? 1e3 : we.rain > 0.05 ? 0.12 : 0.012, dt); sky.urban = damp(sky.urban, road.urban, 1, dt);
   snap = false; sky.update(dt, t, { sun: sunPosition(ms, lat, lon), moon: moonPosition(ms, lat, lon), heading: head, cover: we.cloud, vis: we.vis, wind: we.wind, thunder: we.thunder }); const dark = sky.dark, ru = road.uniforms; switchLights(!!window.engine.manual); ru.uWet.value = place.uWet.value = wet; ru.uTime.value = t; ru.uRain.value = clamp(we.rain / 3);
-  glows.begin(); scenery.update(dt, t, { dark, night: sky.night, month: il.month, wet, wind: we.wind, sun: sky.u.uSun.value, sunColor: sky.u.uSunCol.value }); traffic.draw(smooth(0.25, 0.6, dark), t);
+  scenery.u.uNear.value = Math.max(0, cam.distanceTo(V0) - 2.4); glows.begin(); scenery.update(dt, t, { dark, night: sky.night, month: il.month, wet, wind: we.wind, sun: sky.u.uSun.value, sunColor: sky.u.uSunCol.value }); traffic.draw(smooth(0.25, 0.6, dark), t);
 
   // Player's car: lights, suspension and steering follow the real car.
   const on = smooth(0.25, 0.55, dark), M = hero.mats; brake = damp(brake, world.accel < -0.7 || (v < 0.3 && world.source) ? 1 : 0, 10, dt); const L = hero.u; L.uCap.value = lerp(4, 0.9, dark); M.plate.emissiveIntensity = 0.16 * on;
@@ -159,19 +160,21 @@ function step(dt, t) {
   still = v < 0.3 ? still + dt : 0; const g = smooth(0, 33, v), m = MODES[mode]; let cut = false; if (road.pulled && m === 'chase' && !nav.on) { // two slow shots from the shoulder, clear of the lanes
     const n = Math.floor(still / 16), a = (still % 16) / 16; cut = n !== shot; shot = n; if (n % 2) { CP.set(-1.5 + a * 0.9, 0.95 + a * 0.35, -5.9 - a * 0.9); CT.set(0.1, 0.78, 0); } else { CP.set(-1.1 + a * 1.1, 1.9 - a * 0.45, 7.2 - a * 1.1); CT.set(-0.5 + a * 0.3, 0.95, -5); } }
   else if (still > 20 && m === 'chase' && !nav.on) { const a = 0.5 + (still - 20) * 0.1; CP.set(Math.sin(a) * 6.6, 1.5 + Math.sin(still * 0.07) * 0.5, Math.cos(a) * 6.6); CT.set(0, 0.72, 0); }
-  else if (still > 14 && m === 'above' && !nav.on && !document.body.classList.contains('in-menu') && !document.body.classList.contains('in-go') && !city.want) { const a = (still - 14) * 0.07; let q = 10.5; while (q > 4.6 && place.solid(Math.sin(a) * q, Math.cos(a) * q)) q -= 1.2; CP.set(Math.sin(a) * q, 3.1 + Math.sin(still * 0.05) * 1.5, Math.cos(a) * q); CT.set(0, 0.9, 0); } // parked: once around the car, in the real street
+  else if ((still > 14 || !world.here) && m === 'above' && !nav.on && !document.body.classList.contains('in-menu') && !document.body.classList.contains('in-go') && !city.want) { const a = (world.here ? still - 14 : still + 9) * 0.07; let q = world.here ? 10.5 : 7.4; while (q > 4.6 && place.solid(Math.sin(a) * q, Math.cos(a) * q)) q -= 1.2; CP.set(Math.sin(a) * q, world.here ? 3.1 + Math.sin(still * 0.05) * 1.5 : 1.7, Math.cos(a) * q); CT.set(0, 0.9, 0); } // parked: once around the car, in the real street
   else if (m === 'above') { const near = nav.view && !nav.view.off ? smooth(140, 40, nav.view.dist) : 0; CP.set(-world.gx * 0.8, 5.1 + g * 1.5 + near * 4.2, 11.2 + g * 2.6 + near * 3.2); CT.set(yaw * 7 * (1 - near * 0.5), 0.6, -11 - g * 6 + near * 3); }
   else if (m === 'chase') { CP.set(-world.gx * 1.1 + 0.0, 2.12 + g * 0.2, 7.35 + g * 0.9 - world.accel * 0.12); CT.set(yaw * 6, 1.12, -9); } else if (m === 'low') { CP.set(2.05, 0.95, 5.7); CT.set(-0.6, 0.9, -4); } else if (m === 'front') { CP.set(-2.0, 1.0, -6.4); CT.set(0.25, 0.72, 0.2); } else { CP.set(0, 42, 20); CT.set(0, 0, -19); }
   if (city.turn || city.tip) { if (performance.now() - city.touched > 3500) { city.turn = damp(city.turn, 0, 2, dt); city.tip = damp(city.tip, 0, 2, dt); if (Math.abs(city.turn) + Math.abs(city.tip) < 0.01) city.turn = city.tip = 0; } const q = Math.hypot(CP.x, CP.z), a = Math.atan2(CP.x, CP.z) + city.turn, k = clamp(Math.abs(city.turn) * 2 + Math.abs(city.tip)); CP.set(Math.sin(a) * q, Math.max(0.7, CP.y + city.tip * 7), Math.cos(a) * q); CT.lerp(V0, k); }
   if (cut) { cam.copy(CP); tgt.copy(CT); }
-  cam.x = damp(cam.x, CP.x, 2.6, dt); cam.y = damp(cam.y, CP.y, 2.6, dt); cam.z = damp(cam.z, CP.z, 2.6, dt); tgt.x = damp(tgt.x, CT.x, 3, dt); tgt.y = damp(tgt.y, CT.y, 3, dt); tgt.z = damp(tgt.z, CT.z, 3, dt); camera.position.copy(cam); const sh = buzz * 0.006; camera.position.x += Math.sin(t * 9.1) * sh; camera.position.y += Math.sin(t * 11.7) * sh; look.copy(tgt); camera.fov = damp(camera.fov, m === 'chase' ? 44 + g * 13 : m === 'above' ? 46 + g * 6 : 44, 2, dt); camera.near = 0.3; camera.far = 1500; camera.updateProjectionMatrix(); camera.lookAt(look); camera.updateMatrixWorld(); const up = performance.now() - city.touched; if (intro === 2 && ((introT += dt) > (v > 3 ? 3.5 : 8) || (introT > 1.6 && (line || world.offroad) && place.settled))) { intro = 0; city.close(); city.near = null; } else if (!intro && city.want && !drive.planning && !document.body.classList.contains('in-go') && up > (v > 2 ? 12000 : 60000)) city.close(); city.update(dt, t, { o: world.here ? (line ? road.place : AT) : null, frame: place.frame, camera, look, exposure: sky.exposure });
+  cam.x = damp(cam.x, CP.x, 2.6, dt); cam.y = damp(cam.y, CP.y, 2.6, dt); cam.z = damp(cam.z, CP.z, 2.6, dt); tgt.x = damp(tgt.x, CT.x, 3, dt); tgt.y = damp(tgt.y, CT.y, 3, dt); tgt.z = damp(tgt.z, CT.z, 3, dt); camera.position.copy(cam); const sh = buzz * 0.006; camera.position.x += Math.sin(t * 9.1) * sh; camera.position.y += Math.sin(t * 11.7) * sh; look.copy(tgt); camera.fov = damp(camera.fov, m === 'chase' ? 44 + g * 13 : m === 'above' ? 46 + g * 6 : 44, 2, dt); camera.near = 0.3; camera.far = 1500; camera.updateProjectionMatrix(); camera.lookAt(look); camera.updateMatrixWorld(); const up = performance.now() - city.touched; if (intro === 2 && ((introT += dt) > (v > 3 ? 3.5 : 8) || (introT > 1.6 && warm === 2))) { intro = 0; city.close(); city.near = null; } else if (!intro && city.want && !drive.planning && !document.body.classList.contains('in-go') && up > (v > 2 ? 12000 : 60000)) city.close(); city.update(dt, t, { o: world.here ? (line ? road.place : AT) : null, frame: place.frame, camera, look, exposure: sky.exposure });
   lens.uT.value = t % 1000; lens.uSpeed.value = m === 'chase' ? smooth(12, 42, v) : 0; lens.uRain.value = clamp(we.rain / 4, 0, 1) * (m === 'chase' ? 1 : 0.6); lens.uGlow.value = lerp(0.05, 0.16, dark); post.threshold = city.covers ? 0.55 / Math.max(sky.exposure, 0.05) : lerp(1.6, 0.9, dark); renderer.toneMappingExposure = sky.exposure; glows.end(glows.h, scene.fog.density); guide.update(dt, t, nav.view, { speed: v, exposure: sky.exposure }); signs.update(dt, t, { line, along, name: world.road?.name, nav, incidents: city.incidents, exposure: sky.exposure, dark }); world.alert = line ? place.alerts?.find((a) => a.d > along + 5 && a.d < along + clamp(v * 22, 200, 700)) ?? null : null; if (world.alert) world.alert.dist = world.alert.d - along; hud.update(dt, world, il, traffic.visible); warn();
   if ((uiT += dt) > 0.12) { uiT = 0; drive.update(); }
 }
 let uiT = 0, warned = null; function warn() { const a = world.alert; if (a?.kind === 'speed_camera' && a.d !== warned && world.show > 4) { warned = a.d; say('מצלמת מהירות לפניכם'); } }
 let shot = -1, snap = true, laneT = 0, effFlow = 20, wet = 0, lastLat = 0, spin = 0;
+/* While the city covers the street, get everything in the street ready, so that the dive down to the car is smooth. */
+let warm = 0; function prepare() { warm = 1; renderer.setRenderTarget(post.rt); const r = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); r.catch(() => {}).finally(() => { warm = 2; }); }
 function draw() {
-  const q = quality.now, sky2 = city.covers, on = !sky2 && wet > 0.04 && q.mirror > 0; renderer.info.reset(); road.uniforms.uReflOn.value = on ? 1 : 0; tick++;
+  const q = quality.now, sky2 = city.covers, on = !sky2 && wet > 0.04 && q.mirror > 0; renderer.info.reset(); road.uniforms.uReflOn.value = on ? 1 : 0; tick++; if (!warm && sky2 && (line || world.offroad) && place.settled) prepare();
   if (sky2) { /* nothing of the street is in sight */ } else if (q.cube) { if (faces < 6) renderCube(6); else if (tick % q.cube === 0) renderCube(1); } else hero.u.uLive.value = 0;
   if (on) renderMirror(); post.render(sky2 ? null : scene, camera, city.shown ? city.scene : null);
 }

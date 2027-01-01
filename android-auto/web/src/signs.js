@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { beamMaterial } from './city.js';
 import { clamp, lerp, smooth } from './util.js';
+import { work } from './work.js';
 
 const KIND = { 1: 'תאונה', 3: 'סכנה בדרך', 5: 'קרח', 7: 'נתיב סגור', 8: 'כביש חסום', 9: 'עבודות בכביש', 10: 'רוח חזקה', 11: 'הצפה', 14: 'רכב תקוע' }, p = {}, V = new THREE.Vector3();
 
@@ -20,15 +21,15 @@ export class Signs {
     this.u = { uFade: { value: 1 }, uGain: { value: 1 }, uT: { value: 0 } }; this.beam = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.5, 130, 20, 1, true).translate(0, 65, 0), beamMaterial(this.u)); this.beam.visible = false; this.beam.renderOrder = 7; this.group.add(this.beam); this.list = []; this.events = []; this.at = -1e9;
   }
   /** Names change rarely: look them up once a second. */
-  #look(line, along, incidents) {
-    const own = this.place.name(this.place.x, this.place.y, 0)?.name, here = this.own || own, seen = new Map(); this.list = []; for (const o of line.open) {
-      if (o.d < along - 5 || o.d > along + 260 || o.cls === 'service' || !o.to) continue; if (o.label === undefined) { const dx = o.to[0] - o.from[0], dy = o.to[1] - o.from[1], l = Math.hypot(dx, dy) || 1, k = Math.min(22, l); o.label = this.place.name(o.from[0] + (dx / l) * k, o.from[1] + (dy / l) * k, (Math.atan2(dx, dy) * 180) / Math.PI)?.name || ''; }
-      if (!o.label || o.label === here) continue; const last = seen.get(o.label); if (last != null && Math.abs(last - o.d) < 45) continue; seen.set(o.label, o.d); this.list.push(o);
-    } this.list.sort((a, b) => a.d - b.d); this.events = [];
-    for (const q of incidents) { if (!KIND[q.kind]) continue; const [x, y] = this.place.frame.at(q.lat, q.lon), l = line.locate(x, y, along, 50, 1200); if (Math.abs(l.off) < 22 && l.d > along + 15 && l.d < along + 900) this.events.push({ d: l.d, text: KIND[q.kind], bad: q.kind === 8 || q.kind === 1 }); } this.events.sort((a, b) => a.d - b.d);
+  *#look(line, along, incidents) {
+    const own = this.place.name(this.place.x, this.place.y, 0)?.name, here = this.own || own, seen = new Map(), list = [], events = []; for (const o of line.open) {
+      if (o.d < along - 5 || o.d > along + 260 || o.cls === 'service' || !o.to) continue; if (o.label === undefined) { yield; const dx = o.to[0] - o.from[0], dy = o.to[1] - o.from[1], l = Math.hypot(dx, dy) || 1, k = Math.min(22, l); o.label = this.place.name(o.from[0] + (dx / l) * k, o.from[1] + (dy / l) * k, (Math.atan2(dx, dy) * 180) / Math.PI)?.name || ''; }
+      if (!o.label || o.label === here) continue; const last = seen.get(o.label); if (last != null && Math.abs(last - o.d) < 45) continue; seen.set(o.label, o.d); list.push(o);
+    } list.sort((a, b) => a.d - b.d); this.list = list;
+    for (const q of incidents) { if (!KIND[q.kind]) continue; yield; const [x, y] = this.place.frame.at(q.lat, q.lon), l = line.locate(x, y, along, 50, 1200); if (Math.abs(l.off) < 22 && l.d > along + 15 && l.d < along + 900) events.push({ d: l.d, text: KIND[q.kind], bad: q.kind === 8 || q.kind === 1 }); } this.events = events.sort((a, b) => a.d - b.d);
   }
   update(dt, t, { line, along, name, nav, incidents, exposure, dark }) {
-    const { road } = this; this.own = name; this.group.visible = true; const glow = lerp(0.95, 0.8, dark) / Math.max(exposure, 0.05); this.u.uGain.value = 1 / Math.max(exposure, 0.05); this.u.uT.value = t % 1000; if (line && (t - this.at > 1 || t < this.at)) { this.at = t; this.#look(line, along, incidents); }
+    const { road } = this; this.own = name; this.group.visible = true; const glow = lerp(0.95, 0.8, dark) / Math.max(exposure, 0.05); this.u.uGain.value = 1 / Math.max(exposure, 0.05); this.u.uT.value = t % 1000; if (line && (t - this.at > 1 || t < this.at)) { this.at = t; if (line !== this.line) { this.line = line; this.list = []; this.events = []; } if (!work.has('words')) work.add('words', this.#look(line, along, incidents), 0); }
     for (const [i, q] of this.streets.entries()) { const o = line ? this.list.filter((g) => g.d > along + 9)[i] : null; if (!o) { q.s.visible = false; continue; } const d = o.d - along, s = road.s + d - o.w - 1.5, sd = o.side < 0 ? -1 : 1, size = clamp(d * 0.022, 0.62, 2.2); road.at(s, sd * (road.kerb(s, sd) + 1.4), p); q.write(o.label, '#123f9e', '#ffffff'); q.put(p.x, 2.6 + size * 0.5, p.z, size, glow, smooth(9, 18, d) * smooth(230, 150, d)); }
     for (const [i, q] of this.news.entries()) { const o = line ? this.events.filter((g) => g.d > along + 14)[i] : null; if (!o) { q.s.visible = false; continue; } const d = o.d - along, size = clamp(d * 0.03, 1.1, 7); road.at(Math.min(road.s + d, road.s + 400), 0, p); q.write(`${o.text} · ${Math.round(d / 10) * 10} מ׳`, o.bad ? '#c92a2a' : '#f0a020', o.bad ? '#ffffff' : '#1a1300'); q.put(p.x, 5.6 + size, p.z, size, glow, smooth(14, 30, d)); }
     const g = nav.on ? nav.dest : null; let far = 1e9; if (g && this.place.frame) { V.set(0, 0, 0); const [x, y] = this.place.frame.at(g.lat, g.lon); this.place.group.updateMatrixWorld(); V.set(x, 0, -y).applyMatrix4(this.place.group.matrixWorld); far = Math.hypot(V.x, V.z); } const show = far < 1300; this.beam.visible = show; this.goal.s.visible = show; if (show) { const k = clamp(far / 220, 0.5, 2.4); this.beam.position.copy(V); this.beam.scale.set(k, 1, k); this.u.uFade.value = smooth(1300, 1000, far) * smooth(4, 18, far); const size = clamp(far * 0.034, 1.3, 30); this.goal.write('היעד', '#e2482a', '#ffffff'); this.goal.put(V.x, 9 + size * 1.4, V.z, size, glow, this.u.uFade.value); }

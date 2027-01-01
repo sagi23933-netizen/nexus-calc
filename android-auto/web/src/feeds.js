@@ -16,6 +16,10 @@ export function parseMet(j) {
 }
 export function parseFlow(j) { const f = j.flowSegmentData; return { live: true, current: f.currentSpeed, free: f.freeFlowSpeed, closed: !!f.roadClosure, confidence: f.confidence }; }
 
+/** A small store of street data by place, kept on the device. */
+async function recall(k) { try { const r = await (await caches.open('streets')).match(`/streets/${k}`); return r ? await r.json() : null; } catch { return null; } }
+async function remember(k, v) { try { const c = await caches.open('streets'); await c.put(`/streets/${k}`, new Response(JSON.stringify(v))); const l = await c.keys(); for (const q of l.slice(0, Math.max(0, l.length - 120))) c.delete(q); } catch { /* no room */ } }
+
 /** Pulls live road, traffic and weather data around the car and writes it into `world`. */
 export class Feeds {
   constructor(world) { this.world = world; this.ways = []; this.points = []; this.version = 0; this.t = {}; this.busy = {}; this.fail = {}; this.probe = []; this.st = { weather: {}, roads: {}, flow: {} }; }
@@ -33,8 +37,10 @@ export class Feeds {
   tick(now) {
     const w = this.world, p = w.pos; if (!p) { this.#own(now); return; } const moved = (a) => this.#moved(a); this.weather(now);
     const rad = clamp(w.speed * 45, 700, 1700); if (moved(this.rAt) > (this.rad || 0) * 0.5 && this.#due('roads', 8, now)) this.#run('roads', now, async () => {
-      const at = `(around:${Math.round(rad)},${p.lat.toFixed(5)},${p.lon.toFixed(5)})`, q = `[out:json][timeout:15];(way${at}[highway~"^(motorway|trunk|primary|secondary|tertiary${rad < 1000 ? '|unclassified|residential|living_street' : ''})(_link)?$"];node${at}[highway~"^(traffic_signals|crossing|stop|give_way|speed_camera)$"];);out tags geom qt;`;
-      const j = await getJson(OVERPASS[(this.fail.roads || 0) % OVERPASS.length], { method: 'POST', body: new URLSearchParams({ data: q }) }); this.ways = parseWays(j); this.points = parsePoints(j); this.version++; this.rAt = { ...p }; this.rad = rad; });
+      const at = `(around:${Math.round(rad)},${p.lat.toFixed(5)},${p.lon.toFixed(5)})`, q = `[out:json][timeout:15];(way${at}[highway~"^(motorway|trunk|primary|secondary|tertiary${rad < 1000 ? '|unclassified|residential|living_street' : ''})(_link)?$"];node${at}[highway~"^(traffic_signals|crossing|stop|give_way|speed_camera|motorway_junction)$"];node${at}[traffic_sign];);out tags geom qt;`;
+      // Streets hardly change: what was fetched here in the last days is used at once, and is still there when the free service is busy.
+      const take = (j) => { this.ways = parseWays(j); this.points = parsePoints(j); this.version++; this.rAt = { ...p }; this.rad = rad; }, k = `${p.lat.toFixed(2)}_${p.lon.toFixed(2)}_${rad < 1000 ? 's' : 'l'}`, old = await recall(k); if (old && now - old.t < 6e8 && (old.rad ?? 0) >= 1000) { take(old.j); this.rad = Math.max(200, old.rad - Math.hypot(...project(p.lat, p.lon, old.at))); return; }
+      const wide = Math.max(rad, 1100); try { const j = await getJson(OVERPASS[(this.fail.roads || 0) % OVERPASS.length], { method: 'POST', body: new URLSearchParams({ data: q.replaceAll(`around:${Math.round(rad)},`, `around:${Math.round(wide)},`) }) }); if (!j.elements?.length) throw Object.assign(new Error('empty answer'), { status: 204 }); take(j); this.rad = wide; remember(k, { t: now, rad: wide, at: { lat: p.lat, lon: p.lon }, j }); } catch (e) { if (old && this.rAt !== old) { take(old.j); } throw e; } });
     if (w.key && (moved(this.fAt) > 500 ? this.#due('flow', 20, now) : this.#due('flow', 60, now))) this.#run('flow', now, async () => {
       const q = new URLSearchParams({ point: `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`, unit: 'KMPH', key: w.key }); this.flow = parseFlow(await getJson(`https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/12/json?${q}`)); this.flowT = now; this.fAt = { ...p }; });
     if (this.flow && now - this.flowT < 240000) w.traffic = this.flow; else this.#own(now);

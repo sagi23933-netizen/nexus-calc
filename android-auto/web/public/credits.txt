@@ -4,7 +4,10 @@ Zeekr Self אינה קשורה לחברת Zeekr ואינה מאושרת על י�
 נתונים
 מזג אוויר: Open-Meteo.com (CC BY 4.0), MET Norway (CC BY 4.0)
 כבישים, בניינים ושמות: © OpenStreetMap contributors (ODbL)
+צמתים מרומזרים: משרד התחבורה, data.gov.il
+רשימת הרחובות: רשות האוכלוסין וההגירה, data.gov.il
 אריחי המפה: OpenFreeMap © OpenMapTiles
+גובה הקרקע: Terrain Tiles on AWS (SRTM, GMTED2010, ETOPO1 – NASA, USGS, NOAA; EU-DEM – Copernicus)
 ניווט, חיפוש ועומס: © TomTom
 
 מודלים תלת־ממדיים, CC BY 4.0, הותאמו לאפליקציה

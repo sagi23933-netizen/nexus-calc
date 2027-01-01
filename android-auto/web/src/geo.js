@@ -19,7 +19,9 @@ export const oneWay = (t) => (t.oneway === '-1' ? -1 : /^(yes|1|true)$/.test(t.o
 
 /** OpenStreetMap ways and the points that stand beside them. */
 export function parseWays(json) { return (json.elements || []).filter((e) => e.type === 'way' && e.geometry?.length > 1).map((e) => ({ id: e.id, tags: e.tags || {}, geom: e.geometry.map((g) => [g.lat, g.lon]) })); }
-export function parsePoints(json) { return (json.elements || []).filter((e) => e.type === 'node' && e.tags?.highway).map((e) => ({ kind: e.tags.highway, tags: e.tags, lat: e.lat, lon: e.lon })); }
+/** Mapped points beside the road. Road signs are known by their name or by their Israeli number. */
+export function parsePoints(json) { return (json.elements || []).filter((e) => e.type === 'node' && e.tags).map((e) => ({ kind: kindOf(e.tags), sign: !e.tags.highway, tags: e.tags, lat: e.lat, lon: e.lon })).filter((e) => e.kind); }
+function kindOf(t) { if (t.highway) return t.highway; const s = String(t.traffic_sign ?? '').toLowerCase(), v = parseInt(t.maxspeed ?? s.match(/426[^\d]+(\d{2,3})/)?.[1], 10); if (/stop|il:302/.test(s)) return 'stop'; if (/give_way|yield|il:301/.test(s)) return 'give_way'; if (/crossing|il:306/.test(s)) return 'crossing_sign'; if (/maxspeed|il:426/.test(s) && v >= 20 && v <= 120 && v % 10 === 0) return `limit${v}`; return null; }
 
 /** What a road looks like, from its map tags. */
 export function describe(t, one = !!oneWay(t), id) {

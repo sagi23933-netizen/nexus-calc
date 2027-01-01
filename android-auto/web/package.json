@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "gov": "node scripts/gov.mjs"
   },
   "dependencies": {
     "@fontsource-variable/heebo": "^6.0.1",

@@ -89,9 +89,9 @@ export class Sky {
     if (day) this.sun.color.setRGB(...tint.map((x) => x / Math.max(...tint, 1e-4))); else this.sun.color.setRGB(0.6, 0.72, 1);
     this.sun.intensity = day ? 5.2 * Math.max(...tint) * block * lerp(1, 0.25, haze) : 0.10 * moon.illum * smooth(0, 0.3, moon.el) * block;
     const q = src.clone(); q.y = Math.max(q.y, 0.07); q.normalize(); this.sun.position.copy(q).multiplyScalar(95); this.sun.target.position.set(0, 0, -6); this.sun.position.z -= 6;
-    this.exposure = damp(this.exposure, lerp(lerp(1.0, 1.35, smooth(0.35, 0.02, el)), 1.75, night) * lerp(1, 1.25, cov), this.ready ? 1 : 1e3, dt);
+    this.exposure = damp(this.exposure, lerp(lerp(1.0, 1.35, smooth(0.35, 0.02, el)), 2.05, night) * lerp(1, 1.25, cov), this.ready ? 1 : 1e3, dt);
     this.strips.color.setRGB(7, 5.4, 3.4).multiplyScalar(smooth(0.03, -0.08, el) * lerp(0.25, 1, this.urban));
-    this.envT -= dt; if (this.envT <= 0 && this.b) { this.envT = fl ? 0.2 : this.mix < 1 ? 1.5 : 12; const old = this.env; this.env = this.pmrem.fromScene(this.envScene, 0.012, 0.1, 50); sc.environment = this.env.texture; sc.environmentIntensity = lerp(1, 1.5, night); old?.dispose(); }
+    this.envT -= dt; if (this.envT <= 0 && this.b) { this.envT = fl ? 0.2 : this.mix < 1 ? 1.5 : 12; const old = this.env; this.env = this.pmrem.fromScene(this.envScene, 0.012, 0.1, 50); sc.environment = this.env.texture; sc.environmentIntensity = lerp(1, 2.5, night); old?.dispose(); }
     this.ready = true;
   }
 }

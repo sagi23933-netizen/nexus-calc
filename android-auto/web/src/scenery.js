@@ -17,7 +17,10 @@ function roundNormals(g, amount) {
   for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).sub(c).divide(q).multiplyScalar(2); const depth = clamp(v.length()); const a = lerp(0.42, 1.1, depth) * lerp(0.75, 1.1, clamp(v.y * 0.5 + 0.5)); ao.set([a, a, a], i * 3); v.y += 0.2; v.normalize(); n.fromBufferAttribute(N, i).lerp(v, amount).normalize(); N.setXYZ(i, n.x, n.y, n.z); }
   g.setAttribute('color', new THREE.BufferAttribute(ao, 3)); return g;
 }
-function foliage(map, u, sway, extra = {}) {
+/** Nothing that grows or stands between the eye and the car may hide it: it dissolves. */
+const SEE = (s, k = 1) => s.replace('#include <common>', '#include <common>\nuniform float uNear;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ float nd=length(vViewPosition); if(nd<uNear*@K&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>smoothstep(.72,1.,nd/(uNear*@K))) discard; }'.replaceAll('@K', k.toFixed(2)));
+export function through(m, u, k = 1) { const first = m.onBeforeCompile, key = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : Object.hasOwn(m, 'onBeforeCompile') ? first.toString() : ''; m.onBeforeCompile = (sh, r) => { first.call(m, sh, r); sh.uniforms.uNear = u.uNear; sh.fragmentShader = SEE(sh.fragmentShader, k); }; m.customProgramCacheKey = () => `${key}through${k}`; return m; }
+function foliage(map, u, sway, extra = {}, near = true) {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8, envMapIntensity: 0.85, vertexColors: true, ...extra });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uTime: u.uTime, uWind: u.uWind, uSunV: u.uSunV, uSunC: u.uSunC });
@@ -27,7 +30,8 @@ function foliage(map, u, sway, extra = {}) {
     // Two-sided leaves keep one normal, and let sun shine through from behind.
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uSunV,uSunC;').replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal); vec3 nonPerturbedNormal=normal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nfloat back=pow(max(dot(normalize(vViewPosition),-normalize((viewMatrix*vec4(uSunV,0.)).xyz)),0.),3.); totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.1,1.15,.45)*uSunC*(.05+.55*back);');
-  }; m.customProgramCacheKey = () => `leaf${sway}`; return m;
+    if (near) { sh.uniforms.uNear = u.uNear; sh.fragmentShader = SEE(sh.fragmentShader); }
+  }; m.customProgramCacheKey = () => `leaf${sway}${near}`; return m;
 }
 /** Night windows: each one is on or off for itself. */
 export function litWindows(m, u, cells, own = false) {
@@ -40,23 +44,23 @@ export function litWindows(m, u, cells, own = false) {
 export class Scenery {
   clear = () => true;
   constructor(road, noise, glows, maxAniso, { models, tex }) {
-    this.road = road; this.glows = glows; this.noise = noise; this.tex = tex; this.group = new THREE.Group(); this.u = { uDark: { value: 0 }, uTime: { value: 0 }, uWind: { value: 1 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Vector3() } };
+    this.road = road; this.glows = glows; this.noise = noise; this.tex = tex; this.group = new THREE.Group(); this.u = { uDark: { value: 0 }, uTime: { value: 0 }, uWind: { value: 1 }, uNear: { value: 0 }, uSunV: { value: new THREE.Vector3(0, 1, 0) }, uSunC: { value: new THREE.Vector3() } };
     const inst = (g, m, n, sh = true) => { const x = new THREE.InstancedMesh(g, m, n); x.frustumCulled = false; x.castShadow = sh; x.receiveShadow = true; x.count = 0; x.renderOrder = m.alphaTest > 0 ? 2 : 0; this.group.add(x); return x; };
     this.sets = {}; const set = (name, parts, n) => { for (const m of parts) m.setColorAt(0, col.set(1, 1, 1)); this.sets[name] = { parts, max: n, n: 0 }; };
     this.reach = 62; this.far = 1; for (const [k, [n, , , sway]] of Object.entries(PLANTS)) { const full = models[k].map((q) => {
       if (q.role === 'leaf') return inst(roundNormals(q.geo, k.includes('palm') ? 0.35 : 0.75), foliage(q.map, this.u, sway, { color: k === 'datepalm' ? 0xa9b48c : k === 'bush2' ? 0xb5b8a2 : k.startsWith('tree') ? 0xc2c8a6 : 0xffffff }), n);
-      return inst(q.geo, new THREE.MeshStandardMaterial({ map: q.map, color: q.map ? 0xffffff : 0x54463a, roughness: 0.95 }), n);
+      return inst(q.geo, through(new THREE.MeshStandardMaterial({ map: q.map, color: q.map ? 0xffffff : 0x54463a, roughness: 0.95 }), this.u), n);
     }); set(k, full, n); set(`${k}~`, full.map((m, i) => inst(lighter(m.geometry, k === 'cypress' ? 0.12 : 0.22, models[k][i].role === 'leaf'), m.material, n, false)), n); }
     // Grass clumps made from scanned blades.
     const quad = (a) => { const g = new THREE.PlaneGeometry(1.3, 0.72, 1, 2).translate(0, 0.33, 0).rotateY(a); return flat(g); };
-    for (const [i, k] of ['tuftG', 'tuftD'].entries()) { const g = mergeGeometries([quad(0), quad(1.05), quad(2.1)]), U = g.attributes.uv, N = g.attributes.normal, P = g.attributes.position, C = new Float32Array(P.count * 3); for (let j = 0; j < U.count; j++) { U.setX(j, i * 0.5 + 0.01 + U.getX(j) * 0.48); N.setXYZ(j, 0, 1, 0); const a = lerp(0.35, 1.15, clamp(P.getY(j) / 0.6)); C.set([a, a, a], j * 3); } g.setAttribute('color', new THREE.BufferAttribute(C, 3)); set(k, [inst(g, foliage(tex.tuft, this.u, 1.6, { alphaTest: 0.3 }), 620, false)], 620); }
+    for (const [i, k] of ['tuftG', 'tuftD'].entries()) { const g = mergeGeometries([quad(0), quad(1.05), quad(2.1)]), U = g.attributes.uv, N = g.attributes.normal, P = g.attributes.position, C = new Float32Array(P.count * 3); for (let j = 0; j < U.count; j++) { U.setX(j, i * 0.5 + 0.01 + U.getX(j) * 0.48); N.setXYZ(j, 0, 1, 0); const a = lerp(0.35, 1.15, clamp(P.getY(j) / 0.6)); C.set([a, a, a], j * 3); } g.setAttribute('color', new THREE.BufferAttribute(C, 3)); set(k, [inst(g, foliage(tex.tuft, this.u, 1.6, { alphaTest: 0.3 }, false), 620, false)], 620); }
     // Guard-rail posts with reflectors, and concrete noise walls.
     const grey = new THREE.MeshStandardMaterial({ color: 0x8b9094, metalness: 0.7, roughness: 0.5 }), refl = new THREE.MeshStandardMaterial({ color: 0xffb020, roughness: 0.25, emissive: 0xff8a10, emissiveIntensity: 0.1 });
     set('post', [inst(box(0.1, 0.8, 0.14, 0, 0.4, 0), grey, 130), inst(box(0.02, 0.1, 0.06, -0.11, 0.66, 0), refl, 130, false)], 130);
     const wallTex = tex.concrete.clone(); wallTex.repeat.set(1, 1); const wg = mergeGeometries([box(0.18, 4.2, 5.86, 0, 2.1, 0), box(0.34, 4.5, 0.3, 0, 2.25, 2.95), box(0.26, 0.16, 5.9, 0, 4.25, 0)].map(flat)); { const P = wg.attributes.position, U = wg.attributes.uv, N = wg.attributes.normal; for (let i = 0; i < P.count; i++) { U.setXY(i, P.getZ(i) / 3, P.getY(i) / 3); if (Math.abs(N.getX(i)) > 0.5) N.setXYZ(i, N.getX(i) * 0.8, 0.6, 0); } } // leaning back: the shaded side still sees the sky
      set('wall', [inst(wg, new THREE.MeshStandardMaterial({ map: wallTex, color: 0xd6d3cc, roughness: 0.95 }), 120)], 120);
     const steel = new THREE.MeshStandardMaterial({ color: 0x85898c, metalness: 0.7, roughness: 0.45 }), arm = (s) => new THREE.CylinderGeometry(0.045, 0.06, 2.6, 7).rotateZ(H + s * 0.1).translate(s * 1.3, 9.9, 0);
-    this.poles = inst(mergeGeometries([new THREE.CylinderGeometry(0.2, 0.24, 0.35, 10).translate(0, 0.17, 0), new THREE.CylinderGeometry(0.075, 0.13, 9.8, 9).translate(0, 4.9, 0), arm(1), arm(-1), new THREE.BoxGeometry(0.75, 0.09, 0.28).translate(2.7, 10.02, 0), new THREE.BoxGeometry(0.75, 0.09, 0.28).translate(-2.7, 10.02, 0)].map(flat)), steel, 40);
+    this.poles = inst(mergeGeometries([new THREE.CylinderGeometry(0.2, 0.24, 0.35, 10).translate(0, 0.17, 0), new THREE.CylinderGeometry(0.075, 0.13, 9.8, 9).translate(0, 4.9, 0), arm(1), arm(-1), new THREE.BoxGeometry(0.75, 0.09, 0.28).translate(2.7, 10.02, 0), new THREE.BoxGeometry(0.75, 0.09, 0.28).translate(-2.7, 10.02, 0)].map(flat)), through(steel, this.u), 40);
     this.lampMat = new THREE.MeshBasicMaterial(); this.lamps = inst(mergeGeometries([new THREE.BoxGeometry(0.62, 0.03, 0.2).translate(2.7, 9.96, 0), new THREE.BoxGeometry(0.62, 0.03, 0.2).translate(-2.7, 9.96, 0)]), this.lampMat, 40, false);
     this.lights = [0].map(() => { const l = new THREE.SpotLight(0xffd9a0, 0, 32, 1.15, 0.8, 1.6); this.group.add(l, l.target); return l; });
     this.terrain = [-1, 1].map((side) => this.#terrain(side));

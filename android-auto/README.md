@@ -5,7 +5,9 @@ A black Zeekr 7GT on a 3D copy of the road you are really on, with navigation. E
 - **Speed**: from the car (`CarHardwareManager`), otherwise GPS.
 - **Traffic**: the number of cars on screen follows the measured speed of the road (TomTom Flow, free key). Without a measurement there are no cars and the screen says so.
 - **Navigation**: search, routes, alternatives, traffic delays, lanes, charging stations and incidents from TomTom with your own key; Hebrew voice from the phone's speech engine.
-- **Road**: bends, lanes, junctions, buildings, lights, crossings and names around the car's position from OpenStreetMap (Overpass and OpenFreeMap, no key).
+- **Road**: bends, lanes, junctions, buildings, lights, crossings, road signs, direction signs (`destination`) and names around the car's position from OpenStreetMap (Overpass and OpenFreeMap, no key); real ground heights from the open Terrain Tiles.
+- **Inside the app** (`npm run gov` refreshes it from data.gov.il): every junction with traffic lights and every street name in Israel.
+- **From above**: the same world as a city of light with the whole route in it; choosing a destination climbs up, starting dives back to the car.
 - **Light and weather**: Israel time with the real sun and moon position; Open-Meteo for cloud, rain, fog and wind.
 
 `web/` is the three.js engine, `app/` the Kotlin shell that puts it on the car's navigation surface.

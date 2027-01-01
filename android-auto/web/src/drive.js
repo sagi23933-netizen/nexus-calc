@@ -1,3 +1,5 @@
+import { plain } from './gov.js';
+import { mx, my } from './streets.js';
 import { nameOf, nearby, plugs, search } from './tomtom.js';
 import { km, mins, move } from './nav.js';
 import { svg } from './icons.js';
@@ -17,13 +19,13 @@ const put = (e, v) => { if (e.textContent !== v) e.textContent = v; };
 
 /** Everything around the map: where to, which way, the next turn, and how the screen is divided. */
 export class Drive {
-  constructor({ world, nav, city }) {
-    Object.assign(this, { w: world, nav, city }); this.lang = 'he'; this.text = ''; this.seq = 0; this.insets = { l: 0, t: 0, r: 0, b: 0 };
+  constructor({ world, nav, city, gov, streets }) {
+    Object.assign(this, { w: world, nav, city, gov, streets }); this.lang = 'he'; this.text = ''; this.seq = 0; this.insets = { l: 0, t: 0, r: 0, b: 0 };
     $('goBtn').addEventListener('click', () => this.openGo()); $('goX').addEventListener('click', () => this.closeGo()); $('planX').addEventListener('click', () => { if (!nav.on) nav.stop(); this.openGo(); }); $('viewBtn').addEventListener('click', () => { city.toggle(); this.update(); });
     $('endBtn').addEventListener('click', () => this.end());
     $('turn').addEventListener('click', () => this.steps()); $('stepsX').addEventListener('click', () => { $('steps').hidden = true; });
     $('q').addEventListener('input', () => { this.text = $('q').value; this.#typed(); }); $('chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.#chip(b.dataset.c); });
-    $('results').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) this.choose(this.list[+b.dataset.i]); }); $('ways').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) { nav.pick = +b.dataset.i; this.#ways(); } });
+    $('results').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (!b) return; const q = this.list[+b.dataset.i]; if (q.lat != null) { this.choose(q); return; } this.text = $('q').value = [q.name, q.addr].filter(Boolean).join(', '); this.#typed(true); }); $('ways').addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (b) { nav.pick = +b.dataset.i; this.#ways(); } });
     $('startBtn').addEventListener('click', () => this.go()); $('addBtn').addEventListener('click', () => { const p = this.place; this.closeGo(); nav.via(p); this.#recent(p); });
     for (const k of ['home', 'work']) $(`${k}Btn`).addEventListener('click', () => { store.set(k, this.place); this.toast(k === 'home' ? 'נשמר כבית' : 'נשמר כעבודה'); });
     city.onPin = async (p) => { if (!world.key) return; this.openGo(); const n = await nameOf(p, world.key).catch(() => ({ name: 'נקודה במפה', addr: '' })); this.choose({ ...p, ...n }); };
@@ -35,7 +37,11 @@ export class Drive {
   /** One picture fills the screen; panels tell the city which part of it stays free. */
   layout(W, H) {
     this.W = W; this.H = H; const tall = H > W, I = this.insets, w = W - I.l - I.r, h = H - I.t - I.b, g = Math.max(3.9, Math.min(h, w * 0.62) / 100), S = document.documentElement.style, box = `left:${I.l}px;top:${I.t}px;width:${w}px;height:${h}px`; $('hud').style.cssText = $('nav').style.cssText = box; S.setProperty('--g', `${g}px`); S.setProperty('--u', `${Math.max(3.6, Math.min(h, w * 0.62, tall ? 620 : 1e4) / 100)}px`); document.body.classList.toggle('tall', tall); document.body.classList.toggle('planning', !!this.planning);
-    const side = Math.min(W, Math.max(330, g * 92) + I.r), open = !$('go').hidden; this.city.region = this.planning ? (tall ? [I.t + 8, 0, H * 0.54, 0] : [I.t + 8, side, I.b + 8, I.l]) : open && !tall ? [I.t + 8, side, I.b + 8, I.l] : [I.t + g * (this.nav.on ? 26 : 12), I.r, I.b + g * (this.nav.on ? 27 : 14), I.l];
+    this.g = g; this.#free();
+  }
+  /** The part of the picture that no panel covers. */
+  #free() {
+    const { W, H, g, insets: I } = this, tall = H > W, side = Math.min(W, Math.max(330, g * 92) + I.r), open = ['go', 'menu', 'steps'].some((k) => !$(k).hidden); this.city.open2 = (this.planning || open) && !tall; document.documentElement.style.setProperty('--cx', this.city.open2 ? `${(W - side - I.l) / 2}px` : '50%'); this.city.region = this.planning ? (tall ? [I.t + 8, 0, H * 0.54, 0] : [I.t + 8, side, I.b + 8, I.l]) : open && !tall ? [I.t + 8, side, I.b + 8, I.l] : [I.t + g * (this.nav.on ? 26 : 12), I.r, I.b + g * (this.nav.on ? 27 : 14), I.l];
   }
   #room() { if (this.W) this.layout(this.W, this.H); }
 
@@ -46,15 +52,19 @@ export class Drive {
     k.onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v == null) return; if (v === 'lang') { this.lang = this.lang === 'he' ? 'en' : 'he'; this.#keys(); return; } this.text = v === 'del' ? this.text.slice(0, -1) : v === 'clear' ? '' : this.text + v; $('q').value = this.text; this.#typed(); };
   }
   #plan(v) { this.planning = v; this.#room(); }
-  openGo() { this.#plan(false); $('go').hidden = false; $('plan').hidden = true; $('find').hidden = false; $('steps').hidden = true; document.body.classList.add('in-go'); this.text = $('q').value = ''; this.#memory(); }
+  openGo() { this.#plan(false); $('go').hidden = false; $('plan').hidden = true; $('find').hidden = false; $('steps').hidden = true; document.body.classList.add('in-go'); this.text = $('q').value = ''; $('chips').hidden = false; this.#memory(); this.gov.open(); }
   closeGo() { this.#plan(false); $('go').hidden = true; document.body.classList.remove('in-go'); this.seq++; if (!this.nav.on) this.nav.stop(); this.city.marks = []; this.city.close(); this.#room(); }
   /** Closes whatever is on top; false when nothing was open. */
   back() { if (!$('steps').hidden) { $('steps').hidden = true; return true; } if ($('go').hidden) return false; if ($('plan').hidden) this.closeGo(); else $('planX').click(); return true; }
   #memory() { const r = store.get('recent') ?? []; this.#show(r, r.length ? '' : this.w.key ? 'כתבו כתובת או שם מקום. אפשר גם ללחוץ לחיצה ארוכה על המפה.' : 'צריך להכניס מפתח TomTom באפליקציה בטלפון.'); }
-  #typed() {
-    clearTimeout(this.wait); const t = this.text.trim(), n = ++this.seq; if (t.length < 2) { this.#memory(); return; } if (!this.w.key) { this.#show([], 'צריך להכניס מפתח TomTom באפליקציה בטלפון.'); return; }
-    this.wait = setTimeout(async () => { try { const l = await search(t, this.w.pos, this.w.key); if (n === this.seq) this.#show(l, l.length ? '' : 'לא נמצאו תוצאות.'); } catch (e) { if (n === this.seq) this.#show([], reason(e.status)); } }, 350);
+  /** Streets from the official list appear at once; the exact places with their distance follow from TomTom. */
+  #typed(now = false) {
+    clearTimeout(this.wait); const t = this.text.trim(), n = ++this.seq, key = this.w.key; $('chips').hidden = t.length > 0; if (t.length < 2) { this.#memory(); return; } const known = () => this.gov.suggest(t, this.#towns()), need = 'לחיפוש צריך להכניס מפתח TomTom באפליקציה בטלפון.'; let got = null;
+    const show = (hint) => { const l = got ?? [], have = new Set(l.map((q) => plain(`${q.name} ${q.addr}`))); this.#show([...l, ...known().filter((q) => !have.has(plain(`${q.name} ${q.addr}`))).slice(0, got ? Math.max(0, 8 - l.length) : 8)], hint); }; show(key ? '' : need); if (!this.gov.towns) this.gov.open().then(() => { if (n === this.seq) show(key ? '' : need); }); if (!key) return;
+    this.wait = setTimeout(async () => { try { got = await search(t, this.w.pos, key); if (n === this.seq) show(got.length || this.list.length ? '' : 'לא נמצאו תוצאות.'); } catch (e) { if (n === this.seq) show(reason(e.status)); } }, now ? 0 : 350);
   }
+  /** The towns around the car, nearest first. */
+  #towns() { const p = this.w.pos; if (!p) return []; const T = 2 ** 11, x = mx(p.lon) * T, y = my(p.lat) * T, out = []; for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const t = this.streets.get(11, Math.floor(x) + i, Math.floor(y) + j); for (const q of t?.places ?? []) if (q.rank <= 2) out.push([Math.hypot(t.x + q.p.x / t.extent - x, t.y + q.p.y / t.extent - y), q.t]); } return out.sort((a, b) => a[0] - b[0]).map((q) => q[1]); }
   async #chip(c) {
     if (c === 'home' || c === 'work') { const p = store.get(c); if (p) this.choose(p); else this.toast(c === 'home' ? 'חפשו את הכתובת ולחצו ״שמור כבית״' : 'חפשו את הכתובת ולחצו ״שמור כעבודה״'); return; }
     const n = ++this.seq, near = c === 'park' && this.nav.dest ? this.nav.dest : this.w.pos; if (!near || !this.w.key) { this.#show([], this.w.key ? 'מחכה למיקום.' : 'צריך להכניס מפתח TomTom באפליקציה בטלפון.'); return; } this.#show([], 'מחפש בקרבת מקום');
@@ -62,7 +72,7 @@ export class Drive {
       if (c === 'charge') await Promise.all(l.slice(0, 6).filter((p) => p.ev).map(async (p) => { const q = await plugs(p.ev, this.w.key).catch(() => null); if (q?.all) { p.plugs = q; if (n === this.seq) this.#show(l, ''); } })); } catch (e) { if (n === this.seq) this.#show([], reason(e.status)); }
   }
   #show(list, hint) {
-    this.list = list; const p = this.w.pos, box = $('results'); box.replaceChildren(...list.map((q, i) => { const b = el('button'); b.dataset.i = i; const t = el('span', 't'); t.append(el('b', '', q.name), el('small', '', [q.kw && `${Math.round(q.kw)} קילוואט`, q.addr].filter(Boolean).join(' · '))); b.append(t); if (q.plugs) b.append(el('em', q.plugs.free ? 'ok' : 'bad', `${q.plugs.free} מתוך ${q.plugs.all} פנויים`)); if (p) b.append(el('i', '', km(Math.hypot(...project(q.lat, q.lon, p))))); return b; })); if (hint) box.append(el('p', '', hint));
+    this.list = list; const p = this.w.pos, box = $('results'); box.replaceChildren(...list.map((q, i) => { const b = el('button'); b.dataset.i = i; const t = el('span', 't'); t.append(el('b', '', q.name), el('small', '', [q.kw && `${Math.round(q.kw)} קילוואט`, q.addr].filter(Boolean).join(' · '))); b.append(t); if (q.plugs) b.append(el('em', q.plugs.free ? 'ok' : 'bad', `${q.plugs.free} מתוך ${q.plugs.all} פנויים`)); if (p && q.lat != null) b.append(el('i', '', km(Math.hypot(...project(q.lat, q.lon, p))))); return b; })); if (hint) box.append(el('p', '', hint));
   }
   async choose(p) {
     this.place = p; $('find').hidden = true; $('plan').hidden = false; put($('pName'), p.name); put($('pAddr'), p.addr ?? ''); $('addBtn').hidden = !this.nav.on; $('startBtn').disabled = true; $('ways').replaceChildren(el('p', '', this.w.pos ? 'מחשב מסלול' : 'מחכה למיקום')); if (!this.w.pos || !this.w.key) return;
@@ -80,9 +90,9 @@ export class Drive {
   /* ---- On the way ---- */
   steps() { const v = this.nav.view; if (!v) return; $('stepsList').replaceChildren(...v.steps.slice(0, 40).map((s) => { const m = move(s), li = el('li'), a = el('span', 'a'); a.innerHTML = svg(m, '1.7em'); const t = el('span', 't'); t.append(el('b', '', m.text), el('small', '', s.street || s.sign || s.roads[0] || '')); li.append(a, t, el('i', '', km(s.at - this.nav.s))); return li; })); $('steps').hidden = false; }
   update() {
-    const { nav } = this, v = nav.view, on = nav.on && !!v; document.body.classList.toggle('guiding', on); $('turn').hidden = $('eta').hidden = !on; put($('viewBtn'), this.city.want ? 'חזרה לרכב' : on ? 'כל המסלול' : 'מלמעלה'); document.body.classList.toggle('in-city', !!this.city.want); if (on !== this.wasOn) { this.wasOn = on; this.#room(); } put($('goBtn'), on ? 'עצירה בדרך' : 'לאן נוסעים?'); if (!on) { this.last = ''; return; }
+    if (this.W) this.#free(); const { nav } = this, v = nav.view, on = nav.on && !!v; document.body.classList.toggle('guiding', on); $('turn').hidden = $('eta').hidden = !on; put($('viewBtn'), this.city.want ? 'חזרה לרכב' : on ? 'כל המסלול' : 'מלמעלה'); document.body.classList.toggle('in-city', !!this.city.want); if (on !== this.wasOn) { this.wasOn = on; this.#room(); } put($('goBtn'), on ? 'עצירה בדרך' : 'לאן נוסעים?'); if (!on) { this.last = ''; return; }
     const m = move(v.next), id = `${v.next.code}${v.next.at}${v.then?.at ?? ''}`; if (id !== this.last) { this.last = id; $('tIcon').innerHTML = svg(m); $('tThen').hidden = !v.then; if (v.then) $('tThenIcon').innerHTML = svg(move(v.then)); }
-    put($('tDist'), v.off ? 'מחשב מסלול' : km(v.dist)); put($('tText'), v.next.street || v.next.sign || (v.next.roads?.[0] ? `כביש ${v.next.roads[0]}` : m.text)); put($('tExit'), v.next.exit ? `יציאה ${v.next.exit}` : m.exit ? `יציאה ${m.exit} בכיכר` : '');
+    put($('tDist'), v.off ? 'מחשב מסלול' : v.dist < 18 ? 'עכשיו' : km(v.dist)); put($('tText'), v.next.street || v.next.sign || (v.next.roads?.[0] ? `כביש ${v.next.roads[0]}` : m.text)); put($('tExit'), v.next.exit ? `יציאה ${v.next.exit}` : m.exit ? `יציאה ${m.exit} בכיכר` : '');
     const ln = (v.lanes ?? []).map((l) => `${l.go ?? ''}${l.dirs.join()}`).join('|'); if (ln !== this.lanes) { this.lanes = ln; const D = { STRAIGHT: ['straight', 'right'], SLIGHT_RIGHT: ['bear', 'right'], RIGHT: ['turn', 'right'], SHARP_RIGHT: ['sharp', 'right'], RIGHT_U_TURN: ['uturn', 'right'], SLIGHT_LEFT: ['bear', 'left'], LEFT: ['turn', 'left'], SHARP_LEFT: ['sharp', 'left'], LEFT_U_TURN: ['uturn', 'left'] }; $('tLanes').replaceChildren(...(v.lanes ?? []).map((l) => { const s = el('span', l.go ? 'on' : ''), d = D[l.go ?? l.dirs[0]] ?? D.STRAIGHT; s.innerHTML = svg({ icon: d[0], side: d[1] }); return s; })); } $('tLanes').hidden = !v.lanes?.length || !v.lanes.some((l) => l.go);
     put($('eTime'), israelTime(v.eta).text); put($('eLeft'), `${mins(v.time)} · ${km(v.left)}`); const d = $('eDelay'); put(d, v.jam ? `${v.jam.kind === 'ROAD_WORK' ? 'עבודות' : v.jam.kind === 'ROAD_CLOSURE' ? 'כביש חסום' : 'פקק'} ${v.jam.dist > 100 ? `בעוד ${km(v.jam.dist)}` : 'כאן'}, ${mins(v.jam.delay)}` : 'הדרך פנויה'); d.className = v.jam ? (v.jam.delay > 300 ? 'bad' : 'wait') : 'ok';
     if (!$('steps').hidden && performance.now() - (this.st ?? 0) > 2000) { this.st = performance.now(); this.steps(); }
