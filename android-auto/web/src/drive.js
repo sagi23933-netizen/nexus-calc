@@ -23,7 +23,7 @@ const X = 'M6 6 18 18M18 6 6 18', BACK = 'M9 5 16 12 9 19';
 export class Drive {
   constructor({ world, nav, city, gov, streets, glass }) {
     Object.assign(this, { w: world, nav, city, gov, streets, glass }); this.#panes(); this.lang = 'he'; this.text = ''; this.seq = 0; this.insets = { l: 0, t: 0, r: 0, b: 0 };
-    $('goBtn').addEventListener('click', () => this.openGo()); $('goX').addEventListener('click', () => this.closeGo()); $('planX').addEventListener('click', () => { if (!nav.on) nav.stop(); this.openGo(); }); $('viewBtn').addEventListener('click', () => { city.toggle(); this.update(); });
+    $('goBtn').addEventListener('click', () => (this.ask ? this.ask() : this.openGo())); $('goX').addEventListener('click', () => this.closeGo()); $('planX').addEventListener('click', () => { if (!nav.on) nav.stop(); this.openGo(); }); $('viewBtn').addEventListener('click', () => { city.toggle(); this.update(); });
     $('endBtn').addEventListener('click', () => this.end());
     $('turn').addEventListener('click', () => this.steps()); $('stepsX').addEventListener('click', () => { $('steps').hidden = true; });
     $('q').addEventListener('input', () => { this.text = $('q').value; this.#typed(); }); $('chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.#chip(b.dataset.c); });
@@ -34,6 +34,8 @@ export class Drive {
     for (const [k, d] of [['goX', X], ['stepsX', X], ['menuX', X], ['planX', BACK]]) $(k).innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
     nav.arrived = (d) => { this.toast(`הגעתם: ${d.name}`); city.close(); }; this.#keys();
   }
+  /** A double tap reaches us as a zoom at a point: on an open panel it is one more touch there. */
+  touch(x, y) { const e = document.elementFromPoint(x, y)?.closest('#go, #menu, #steps'); if (!e) return false; const o = { bubbles: true, cancelable: true, clientX: x, clientY: y, detail: 1 }, t = document.elementFromPoint(x, y); t.dispatchEvent(new PointerEvent('pointerdown', o)); t.dispatchEvent(new PointerEvent('pointerup', o)); t.closest('button')?.dispatchEvent(new MouseEvent('click', o)); return true; }
   /** True while a panel lies over the picture. */
   get open() { return ['go', 'menu', 'steps'].some((k) => !$(k).hidden); }
   /** How every piece of glass comes and goes. */
@@ -59,7 +61,9 @@ export class Drive {
   #keys() {
     const k = $('keys'); k.replaceChildren(); const row = (l) => { const r = el('div'); for (const [t, v, c] of l) { const b = el('button', c, t); b.dataset.v = v; r.append(b); } k.append(r); }; row([...'1234567890'].map((c) => [c, c])); for (const s of LETTERS[this.lang]) row([...s].map((c) => [c, c]));
     row([[this.lang === 'he' ? 'EN' : 'עב', 'lang', 'w'], ['רווח', ' ', 'space'], ['מחק', 'del', 'w'], ['נקה', 'clear', 'w']]);
-    k.onclick = (e) => { const v = e.target.closest('button')?.dataset.v; if (v == null) return; if (v === 'lang') { this.lang = this.lang === 'he' ? 'en' : 'he'; this.#keys(); return; } this.text = v === 'del' ? this.text.slice(0, -1) : v === 'clear' ? '' : this.text + v; $('q').value = this.text; this.#typed(); };
+    // A finger in a car rarely lands on the middle of a key: the nearest one counts, and it answers at the touch, not when the finger leaves.
+    const press = (b) => { const v = b.dataset.v; b.classList.remove('hit'); void b.offsetWidth; b.classList.add('hit'); if (v === 'lang') { this.lang = this.lang === 'he' ? 'en' : 'he'; this.#keys(); return; } this.text = v === 'del' ? this.text.slice(0, -1) : v === 'clear' ? '' : this.text + v; $('q').value = this.text; this.#typed(); };
+    k.onpointerdown = (e) => { let b = e.target.closest('button'), d = 1e9; if (!b) for (const q of k.querySelectorAll('button')) { const r = q.getBoundingClientRect(), n = Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)); if (n < d) { d = n; b = q; } } if (b && !document.body.classList.contains('rolling')) { e.preventDefault(); press(b); } }; k.onclick = (e) => { if (e.detail === 0 && e.target.closest('button')) press(e.target.closest('button')); }; // a click without a pointer comes from a key or a reader
   }
   #plan(v) { this.planning = v; this.#room(); }
   openGo() { this.#plan(false); this.#face('find'); $('go').hidden = false; $('steps').hidden = true; document.body.classList.add('in-go'); this.text = $('q').value = ''; $('chips').hidden = false; this.#memory(); this.gov.open(); }
@@ -71,12 +75,12 @@ export class Drive {
   #memory() { const r = store.get('recent') ?? []; this.#show(r, r.length ? '' : this.w.key ? document.body.classList.contains('car') ? 'כתבו כתובת או שם מקום.' : 'כתבו כתובת או שם מקום. אפשר גם ללחוץ לחיצה ארוכה על המפה.' : 'צריך להכניס מפתח TomTom באפליקציה בטלפון.'); }
   /** Streets from the official list appear at once; the exact places with their distance follow from TomTom. */
   #typed(now = false) {
-    clearTimeout(this.wait); const t = this.text.trim(), n = ++this.seq, key = this.w.key; $('chips').hidden = t.length > 0; if (t.length < 2) { this.#memory(); return; } const known = () => this.gov.suggest(t, this.#towns()), need = 'לחיפוש צריך להכניס מפתח TomTom באפליקציה בטלפון.'; let got = null;
+    clearTimeout(this.wait); const t = this.text.trim(), n = ++this.seq, key = this.w.key; $('chips').hidden = t.length > 0; if (t.length < 2) { this.#memory(); return; } const known = () => this.gov.suggest(t, this.towns()), need = 'לחיפוש צריך להכניס מפתח TomTom באפליקציה בטלפון.'; let got = null;
     const show = (hint) => { const l = got ?? [], have = new Set(l.map((q) => plain(`${q.name} ${q.addr}`))); this.#show([...l, ...known().filter((q) => !have.has(plain(`${q.name} ${q.addr}`))).slice(0, got ? Math.max(0, 8 - l.length) : 8)], hint); }; show(key ? '' : need); if (!this.gov.towns) this.gov.open().then(() => { if (n === this.seq) show(key ? '' : need); }); if (!key) return;
     this.wait = setTimeout(async () => { try { got = await search(t, this.w.pos, key); if (n === this.seq) show(got.length || this.list.length ? '' : 'לא נמצאו תוצאות.'); } catch (e) { if (n === this.seq) show(reason(e.status)); } }, now ? 0 : 350);
   }
   /** The towns around the car, nearest first. */
-  #towns() { const p = this.w.pos; if (!p) return []; const T = 2 ** 11, x = mx(p.lon) * T, y = my(p.lat) * T, out = []; for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const t = this.streets.get(11, Math.floor(x) + i, Math.floor(y) + j); for (const q of t?.places ?? []) if (q.rank <= 2) out.push([Math.hypot(t.x + q.p.x / t.extent - x, t.y + q.p.y / t.extent - y), q.t]); } return out.sort((a, b) => a[0] - b[0]).map((q) => q[1]); }
+  towns() { const p = this.w.pos; if (!p) return []; const T = 2 ** 11, x = mx(p.lon) * T, y = my(p.lat) * T, out = []; for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { const t = this.streets.get(11, Math.floor(x) + i, Math.floor(y) + j); for (const q of t?.places ?? []) if (q.rank <= 2) out.push([Math.hypot(t.x + q.p.x / t.extent - x, t.y + q.p.y / t.extent - y), q.t]); } return out.sort((a, b) => a[0] - b[0]).map((q) => q[1]); }
   async #chip(c) {
     if (c === 'home' || c === 'work') { const p = store.get(c); if (p) this.choose(p); else this.toast(c === 'home' ? 'חפשו את הכתובת ולחצו ״שמור כבית״' : 'חפשו את הכתובת ולחצו ״שמור כעבודה״'); return; }
     const n = ++this.seq, near = c === 'park' && this.nav.dest ? this.nav.dest : this.w.pos; if (!near || !this.w.key) { this.#show([], this.w.key ? 'מחכה למיקום.' : 'צריך להכניס מפתח TomTom באפליקציה בטלפון.'); return; } this.#show([], 'מחפש בקרבת מקום');

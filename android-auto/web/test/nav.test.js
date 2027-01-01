@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { km, mins, move, Nav, phrase, Route } from '../src/nav.js';
+import { Finder } from '../src/finder.js';
 import { incidents, nearby, plugs, routes, search } from '../src/tomtom.js';
 
 const near = (a, b, e, m) => assert.ok(Math.abs(a - b) <= e, `${m ?? ''} ${a} !~ ${b}`), O = { lat: 32.07, lon: 34.79 }, KX = 111320 * Math.cos((O.lat * Math.PI) / 180);
@@ -49,4 +50,15 @@ test('routes, charging and incidents are asked for and read correctly', async ()
   const [n] = await serve(() => ({ results: [{ id: 'x', poi: { name: 'תחנה' }, address: {}, position: O, chargingPark: { connectors: [{ ratedPowerKW: 50 }, { ratedPowerKW: 150 }] }, dataSources: { chargingAvailability: { id: 'E' } } }] }), () => nearby('charge', O, 'K')); assert.deepEqual([n[0].kw, n[0].ev], [150, 'E']);
   const [s] = await serve(() => ({ connectors: [{ total: 4, availability: { current: { available: 1 } } }, { total: 2, availability: { current: { available: 2 } } }] }), () => plugs('E', 'K')); assert.deepEqual(s, { free: 3, all: 6 });
   const [i] = await serve(() => ({ incidents: [{ geometry: { type: 'LineString', coordinates: [[34.7, 32], [34.71, 32.01], [34.72, 32.02]] }, properties: { iconCategory: 9, magnitudeOfDelay: 1 } }] }), () => incidents(O, 9, 'K')); assert.deepEqual([i[0].kind, i[0].lat, i[0].lon], [9, 32.01, 34.71]);
+});
+test('the car\'s own keyboard: saved places first, official streets at once, exact places after them, and a choice that leads on', async () => {
+  const real = globalThis.fetch, sent = [], world = { pos: pos(0, 0), key: 'K' }, mem = { home: { name: 'הרצל 12', addr: 'תל אביב', ...O }, recent: [{ name: 'נמל', addr: 'תל אביב', lat: O.lat + 0.01, lon: O.lon }] }; let chosen = null, closed = 0, opened = 0, answer = [], code = 200;
+  const street = { name: 'דיזנגוף', addr: 'תל אביב-יפו' }, gov = { towns: [1], suggest: (t) => (street.name.startsWith(t) ? [street] : []) }, drive = { towns: () => [], openGo: () => opened++, choose: (p) => (chosen = p) }, f = new Finder({ world, gov, drive, store: { get: (k) => mem[k] }, send: (o) => sent.push(o), done: () => closed++ }), last = () => sent.at(-1), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const hit = (name, d) => ({ id: name, address: { streetName: name, streetNumber: '50', municipality: 'תל אביב-יפו' }, position: { lat: O.lat + d, lon: O.lon } }); globalThis.fetch = async () => ({ ok: code === 200, status: code, json: async () => ({ results: answer }) });
+  try {
+    f.find(''); assert.deepEqual(last().list.map((q) => q.k), ['home', 'fuel', 'charge', 'recent']); assert.match(last().list[3].s, /1.1 ק״מ/); await f.take(0); assert.equal(chosen.name, 'הרצל 12'); assert.deepEqual([closed, opened], [1, 1]);
+    answer = [hit('דיזנגוף', 0.02)]; f.find('דיז'); assert.equal(last().list[0].k, 'street'); assert.equal(last().busy, true); f.find('דיזנ'); await wait(320); assert.equal(last().list[0].t, 'דיזנגוף 50'); assert.equal(last().busy, false); await f.take(0); assert.ok(Math.abs(chosen.lat - O.lat - 0.02) < 1e-9);
+    f.find('דיז'); await f.take(0); assert.equal(chosen.name, 'דיזנגוף 50', 'a street without a point is looked up before it is taken'); answer = []; f.find('קקק'); await wait(320); assert.match(last().hint, /לא נמצאו/); code = 403; f.find('קקקק'); await wait(320); assert.ok(last().hint.length > 5);
+    code = 200; answer = [hit('תחנה', 0.005)]; f.find(''); const n = closed; await f.take(1); assert.equal(last().list[0].t, 'תחנה 50'); assert.equal(closed, n, 'a list of stations stays open'); await f.take(7); await f.take(0); assert.equal(closed, n + 1); world.key = ''; f.find('דיז'); assert.equal(last().list.length, 1); assert.match(last().hint, /מפתח/);
+  } finally { globalThis.fetch = real; }
 });

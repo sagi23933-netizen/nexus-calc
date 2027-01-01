@@ -30,6 +30,10 @@ class EngineView(context: Context, private val mode: String = "") : FrameLayout(
     private var told = false
     /** Hears the next turn and the arrival on every change, and null when nothing is guided any more. */
     var onTrip: ((JSONObject?) -> Unit)? = null
+    /** The car's own keyboard: asked for, fed with lines, and closed once a place is chosen. */
+    var onSearch: (() -> Unit)? = null
+    var onFound: ((JSONObject) -> Unit)? = null
+    var onChosen: (() -> Unit)? = null
     private val sticky = JSONObject() // settings that a restarted engine needs again
 
     init { setBackgroundColor(Color.BLACK); create() }
@@ -55,6 +59,9 @@ class EngineView(context: Context, private val mode: String = "") : FrameLayout(
     private inner class Host {
         @JavascriptInterface fun ready() { post { ready = true; run("engine.push($sticky)") } }
         @JavascriptInterface fun trip(json: String) { post { onTrip?.invoke(if (json.isEmpty()) null else JSONObject(json)) } }
+        @JavascriptInterface fun search() { post { onSearch?.invoke() } }
+        @JavascriptInterface fun found(json: String) { post { onFound?.invoke(JSONObject(json)) } }
+        @JavascriptInterface fun chosen() { post { onChosen?.invoke() } }
         @JavascriptInterface fun speak(text: String) { post { if (web != null) (voice ?: Voice(context) { mute() }.also { voice = it }).say(text.take(300)) } }
     }
     private fun mute() { if (!told) { told = true; run("engine.toast('אין קול בעברית בטלפון. אפשר להתקין אותו בהגדרות, המרת טקסט לדיבור')") } }
@@ -74,7 +81,14 @@ class EngineView(context: Context, private val mode: String = "") : FrameLayout(
         touch(MotionEvent.ACTION_DOWN, at); postDelayed({ touch(MotionEvent.ACTION_UP, SystemClock.uptimeMillis()) }, 50)
     }
     fun drag(dx: Float, dy: Float) { val k = resources.displayMetrics.density; run("engine.drag(${dx / k},${dy / k})") }
-    fun pinch(factor: Float) = run("engine.pinch($factor)")
+    /** [x], [y]: the point the fingers moved about, negative when the car does not say. */
+    fun pinch(factor: Float, x: Float, y: Float) { val k = resources.displayMetrics.density; run("engine.pinch($factor,${x / k},${y / k})") }
+    fun find(text: String) = run("engine.find(${JSONObject.quote(text)})")
+    fun take(line: Int) = run("engine.take($line)")
+    /** The keyboard drawn by the app itself, for a car whose own one has no Hebrew. */
+    fun ownKeyboard() = run("engine.drive.openGo()")
+    /** How hot the phone is, on Android's scale of 0 to 6. */
+    fun heat(level: Int) { sticky.put("heat", level); run("engine.push({heat:$level})") }
     fun endTrip() = run("engine.drive.end()")
     /** Closes an open panel. [done] hears false when there was nothing to close. */
     fun back(done: (Boolean) -> Unit) { val w = web; if (!ready || w == null) done(false) else w.evaluateJavascript("engine.back()") { done(it == "true") } }

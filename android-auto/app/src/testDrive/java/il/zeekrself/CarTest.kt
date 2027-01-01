@@ -9,6 +9,8 @@ import androidx.car.app.HandshakeInfo
 import androidx.car.app.SurfaceContainer
 import androidx.car.app.model.Action
 import androidx.car.app.model.Distance
+import androidx.car.app.model.Row
+import androidx.car.app.model.SearchTemplate
 import androidx.car.app.navigation.NavigationManager
 import androidx.car.app.navigation.model.Maneuver
 import androidx.car.app.navigation.model.NavigationTemplate
@@ -49,6 +51,19 @@ class CarTest {
         assertEquals("touches arrive only with the pan action", listOf(Action.TYPE_PAN), template.mapActionStrip!!.actions.map { it.type })
         assertEquals(1, template.actionStrip!!.actions.size)
         control.moveToState(Lifecycle.State.DESTROYED)
+    }
+    /** The car's own keyboard: opened from the picture, fed by the engine, closed by a choice. */
+    @Test fun searchingOnTheCarsOwnKeyboard() {
+        (car.lifecycleOwner.lifecycle as androidx.lifecycle.LifecycleRegistry).currentState = Lifecycle.State.RESUMED
+        val service = Robolectric.setupService(DriveCarService::class.java); val control = SessionController(service.onCreateSession(), car, Intent()); control.moveToState(Lifecycle.State.RESUMED)
+        val screens = car.getCarService(androidx.car.app.ScreenManager::class.java); val drive = screens.top; val surface = DriveScreen::class.java.getDeclaredField("surface").apply { isAccessible = true }.get(drive) as CarSurface
+        surface.onSearch!!(); surface.onSearch!!(); val s = screens.top as SearchScreen; assertEquals("one tap, one screen", 2, screens.stackSize)
+        assertTrue("nothing is known yet", (s.onGetTemplate() as SearchTemplate).isLoading)
+        surface.onFound!!(JSONObject("""{"list":[{"t":"דיזנגוף 50","s":"1.2 ק״מ · תל אביב","k":"place"},{"t":"בית","s":"","k":"home"},{"t":"","s":"","k":"?"}],"hint":"","busy":true}"""))
+        val t = s.onGetTemplate() as SearchTemplate; assertEquals(3, t.itemList!!.items.size); assertEquals("דיזנגוף 50", (t.itemList!!.items[0] as Row).title.toString()); assertEquals("1.2 ק״מ · תל אביב", (t.itemList!!.items[0] as Row).texts[0].toString()); assertEquals(Action.TYPE_BACK, t.headerAction!!.type); assertTrue(t.isShowKeyboardByDefault)
+        surface.onFound!!(JSONObject("""{"list":[${(1..30).joinToString(",") { """{"t":"רחוב $it","s":"עיר","k":"street"}""" }}]}""")); assertTrue("never more lines than the car takes", (s.onGetTemplate() as SearchTemplate).itemList!!.items.size in 1..30)
+        surface.onFound!!(JSONObject("""{"list":[],"hint":"לא נמצאו תוצאות."}""")); assertEquals("לא נמצאו תוצאות.", (s.onGetTemplate() as SearchTemplate).itemList!!.noItemsMessage.toString())
+        s.onSearchTextChanged("דיז\"נגוף'"); s.onSearchSubmitted("x"); surface.onChosen!!(); assertSame(drive, screens.top); assertNull(surface.onFound); control.moveToState(Lifecycle.State.DESTROYED)
     }
     @Test fun theTripReachesTheCarAndEnds() {
         var stopped = 0; val manager = car.getCarService(NavigationManager::class.java) as TestNavigationManager; val trip = CarTrip(car) { stopped++ }

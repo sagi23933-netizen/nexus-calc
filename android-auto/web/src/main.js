@@ -25,6 +25,7 @@ import { work } from './work.js';
 import { Hands, scroller, trip } from './car.js';
 import { move, Nav } from './nav.js';
 import { Drive, store } from './drive.js';
+import { Finder } from './finder.js';
 import { Track } from './track.js';
 import { Place } from './place.js';
 import { Line } from './line.js';
@@ -96,6 +97,7 @@ const feeds = new Feeds(world), hud = new Hud(), track = new Track(), surface = 
 let voice = true; const say = (t) => { if (voice && host?.speak) host.speak(t); };
 const nav = new Nav(world, { say, note: (t) => drive.toast(t), store }), city = new City(streets, world, nav, document.getElementById('map')), glass = new Glass(), drive = new Drive({ world, nav, city, gov, streets, glass }), rail = new Rail(glass, document.getElementById('rail'), () => !drive.open && !drive.planning && !city.want), insets = drive.insets; city.attach(canvas); world.saved = store.get('pose');
 const MODES = ['above', 'chase', 'low', 'front', 'top']; let mode = 0, still = 0, brake = 0, yaw = 0, pitch = 0, roll = 0, steer = 0, clock = null, tick = 0;
+const finder = new Finder({ world, gov, drive, store, send: (o) => host?.found?.(JSON.stringify(o)), done: () => host?.chosen?.() }); if (surface && host?.search) drive.ask = () => { finder.find(''); host.search(); };
 const quality = new Quality(host ? 2 : 0, query.has('q') ? +query.get('q') : null, () => resize());
 function resize() {
   const w = innerWidth, h = innerHeight, q = quality.now; drive.layout(w, h); city.resize(w, h, Math.min(devicePixelRatio, 1.5)); city.q = q.h > 600 ? 1536 : 1152;
@@ -113,11 +115,13 @@ window.engine = {
     const { insets: i, busy, ...r } = d, key = r.key !== undefined && r.key !== world.key; if (key) feeds.retry('flow');
     if (i) { Object.assign(insets, i); for (const k of 'ltrb') document.documentElement.style.setProperty(`--${k}`, `${insets[k]}px`); resize(); }
     if (busy) { const S = document.documentElement.style; S.setProperty('--bt', `${busy.t}px`); S.setProperty('--br', `${busy.r}px`); } // the host's own buttons come and go over the corner of the signs
-    if (r.plate !== undefined) hero.setPlate(r.plate); if (r.pos) world.stale = false; Object.assign(world, r); if (key) { drive.replan(); again = true; }
+    if (r.plate !== undefined) hero.setPlate(r.plate); if (r.heat !== undefined) quality.heat(r.heat); if (r.pos) world.stale = false; Object.assign(world, r); if (key) { drive.replan(); again = true; }
     if (surface && !window.engine.manual && window.engine.ready && performance.now() - beat > 1200) { const n = performance.now(), dt = Math.min((n - beat) / 1000, 1.5); if (n - blind > 450) { blind = n; step(Math.min(dt, 0.5), n / 1000); } } // another app fills the car's screen: no pictures, but the way is still followed and spoken
   },
   /** Gestures as the car reports them: distances like a scroll's, factors above 1 closer. */
-  drag(dx, dy) { const e = scroller(document); if (e) e.scrollTop += dy; else city.drag(-dx, -dy); }, pinch(k) { if (k > 0 && !scroller(document)) city.zoomBy(1 / k); },
+  drag(dx, dy) { const e = scroller(document); if (e) e.scrollTop += dy; else city.drag(-dx, -dy); }, pinch(k, x = -1, y = -1) { if (scroller(document)) { if (x >= 0) drive.touch(x, y); } else if (k > 0) city.zoomBy(1 / k); },
+  /** The car's own keyboard: what was typed, and which line was touched. */
+  find: (t) => finder.find(t), take: (i) => finder.take(i),
   traffic, camera() { mode = (mode + 1) % MODES.length; }, nav, city, drive, place, gov, signs, glass, rail, work, streets, line: () => line, toast: (t) => drive.toast(t), back: () => drive.back() || menu.back(), setMode(m) { mode = Math.max(0, MODES.indexOf(m)); },
   world, road, traffic, sky, now: null, ready: false, quality,
 };
@@ -193,9 +197,10 @@ function draw() {
   if (on) renderMirror(); post.render(sky2 ? null : scene, camera, city.shown ? city.scene : null, glass);
 }
 function frame(ms) {
-  requestAnimationFrame(frame); if (window.engine.paused || document.hidden) { clock = null; return; } if (quality.skip(ms)) return;
-  beat = performance.now(); const t = ms / 1000, raw = clock == null ? 0 : t - clock, dt = clock == null ? 0.016 : Math.min(raw, 0.2); clock = t; step(dt, t); draw(); window.engine.ready = true; quality.measure(raw);
+  requestAnimationFrame(frame); if (window.engine.paused || document.hidden) { clock = null; return; } if (quality.skip(ms)) return; const calm = drive.open && !drive.planning && ms - touched > 900; if (calm && ms - drawn < 90) return; drawn = ms; // behind a panel the world moves slowly, so that the panel itself answers at once
+  beat = performance.now(); const t = ms / 1000, raw = clock == null ? 0 : t - clock, dt = clock == null ? 0.016 : Math.min(raw, 0.2); clock = t; step(dt, t); draw(); window.engine.ready = true; if (!calm) quality.measure(raw);
 }
+let drawn = 0, touched = 0; for (const n of ['pointerdown', 'pointerup', 'click', 'scroll']) addEventListener(n, (e) => { touched = e.timeStamp; }, { capture: true, passive: true });
 window.engine.step = (dt, t) => { step(dt, t); }; window.engine.draw = draw; window.engine.info = renderer.info; window.engine.renderer = renderer; window.engine.scene = scene; window.engine.cam = { camera, cam, tgt, look, hero };
 Promise.all([['"Heebo Variable"', 'אZ0'], ['Arimo', 'Aa0'], ['"Noto Sans Arabic"', 'بي']].map(([f, t]) => document.fonts.load(`700 40px ${f}`, t))).catch(() => {}).finally(() => { window.engine.manual = query.has('manual'); resize(); host?.ready(); bar?.classList.add('out'); setTimeout(() => bar?.remove(), 1000); if (!query.has('manual')) requestAnimationFrame(frame); else window.engine.ready = true; });
 

@@ -41,6 +41,7 @@ class DriveCarService : CarAppService() {
 
 class DriveScreen(car: CarContext, private val surface: CarSurface) : Screen(car) {
     init {
+        surface.onSearch = { if (screenManager.top === this) screenManager.push(SearchScreen(car, surface)) }
         val missing = CAR_PERMISSIONS.filter { car.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (Manifest.permission.ACCESS_FINE_LOCATION !in missing) LocationService.start(car)
         // The question appears on the phone, and only when something is missing.
