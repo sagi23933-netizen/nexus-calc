@@ -11,7 +11,7 @@ import { Road } from './road.js';
 import { buildHero, HERO } from './hero.js';
 import { Traffic, density } from './traffic.js';
 import { Glows, Rain, Sky } from './sky.js';
-import { Scenery, through } from './scenery.js';
+import { Scenery, through, veiled } from './scenery.js';
 import { Feeds } from './feeds.js';
 import { Hud } from './hud.js';
 import { Menu } from './menu.js';
@@ -44,7 +44,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(46, 16 / 9
 const bar = document.getElementById('load'), assets = await loadAssets(Math.min(8, renderer.capabilities.getMaxAnisotropy()), (p) => bar?.style.setProperty('--p', p));
 const sky = new Sky(renderer, scene, noise, assets.sky), glows = new Glows(scene), road = new Road(noise, assets.tex), rain = new Rain(scene); scene.add(road.group);
 const scenery = new Scenery(road, noise, glows, renderer.capabilities.getMaxAnisotropy(), assets); scene.add(scenery.group);
-const traffic = new Traffic(road, glows, assets.models); scene.add(traffic.group); for (const m of new Set(traffic.all.flatMap((t) => t.parts.map((q) => q.mat)))) through(m, scenery.u, 0.62);
+const traffic = new Traffic(road, glows, assets.models); scene.add(traffic.group); for (const m of new Set(traffic.all.flatMap((t) => t.parts.map((q) => q.mat)))) veiled(through(m, scenery.u, 0.62));
 const gov = new Gov(), streets = new Streets(), place = new Place(streets, assets.tex, scenery.u, scenery.terrain[0].mesh.material, renderer.capabilities.getMaxAnisotropy()); scene.add(place.group); place.gov = gov; gov.start(); place.names.start(); scenery.clear = place.free; const guide = new Guide(road); scene.add(guide.group); const signs = new Signs(road, place); scene.add(signs.group);
 /* Until the map has answered the car stands on a plain dark floor: a road that is not there is never drawn. */
 const stage = new THREE.Mesh(new THREE.CircleGeometry(34, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x23262b, roughness: 0.55, metalness: 0.1, transparent: true, fog: false, alphaMap: (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d'), g = c.createRadialGradient(128, 128, 20, 128, 128, 127); g.addColorStop(0, '#fff'); g.addColorStop(0.45, '#888'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(cv); })() })); stage.position.y = -0.02; stage.receiveShadow = true; scene.add(stage);
@@ -151,7 +151,7 @@ function step(dt, t) {
 
   const lat = world.pos?.lat ?? 32.07, lon = world.pos?.lon ?? 34.79, we = world.weather, head = line ? road.heading : (world.headDeg * Math.PI) / 180; wet = damp(wet, clamp(we.rain > 0.05 ? 0.55 + we.rain * 0.16 : 0), snap ? 1e3 : we.rain > 0.05 ? 0.12 : 0.012, dt); sky.urban = damp(sky.urban, road.urban, 1, dt);
   snap = false; const sunNow = sunPosition(ms, lat, lon); sky.update(dt, t, { sun: sunNow, moon: moonPosition(ms, lat, lon), heading: head, cover: we.cloud, vis: we.vis, wind: we.wind, thunder: we.thunder }); const dark = sky.dark, ru = road.uniforms; switchLights(!!window.engine.manual); ru.uWet.value = place.uWet.value = wet; ru.uTime.value = t; ru.uRain.value = clamp(we.rain / 3);
-  scenery.u.uNear.value = Math.max(0, cam.distanceTo(V0) - 2.4); glows.begin(); scenery.update(dt, t, { dark, night: sky.night, month: il.month, wet, wind: we.wind, sun: sky.u.uSun.value, sunColor: sky.u.uSunCol.value }); traffic.draw(smooth(0.25, 0.6, dark), t);
+  scenery.u.uNear.value = Math.max(0, cam.distanceTo(V0) - 2.4); glows.begin(); scenery.update(dt, t, { dark, night: sky.night, month: il.month, wet, wind: we.wind, sun: sky.u.uSun.value, sunColor: sky.u.uSunCol.value }); traffic.draw(smooth(0.25, 0.6, dark), t, cam);
 
   // Player's car: lights, suspension and steering follow the real car.
   const on = smooth(0.25, 0.55, dark), M = hero.mats; brake = damp(brake, world.accel < -0.7 || (v < 0.3 && world.source) ? 1 : 0, 10, dt); const L = hero.u; L.uCap.value = lerp(4, 0.9, dark); M.plate.emissiveIntensity = 0.16 * on;
@@ -167,7 +167,7 @@ function step(dt, t) {
     const n = Math.floor(still / 16), a = (still % 16) / 16; cut = n !== shot; shot = n; if (n % 2) { CP.set(-1.5 + a * 0.9, 0.95 + a * 0.35, -5.9 - a * 0.9); CT.set(0.1, 0.78, 0); } else { CP.set(-1.1 + a * 1.1, 1.9 - a * 0.45, 7.2 - a * 1.1); CT.set(-0.5 + a * 0.3, 0.95, -5); } }
   else if (still > 20 && m === 'chase' && !nav.on) { const a = 0.5 + (still - 20) * 0.1; CP.set(Math.sin(a) * 6.6, 1.5 + Math.sin(still * 0.07) * 0.5, Math.cos(a) * 6.6); CT.set(0, 0.72, 0); }
   else if ((still > 14 || !world.here) && m === 'above' && !nav.on && !document.body.classList.contains('in-menu') && !document.body.classList.contains('in-go') && !city.want) { const a = (world.here ? still - 14 : still + 9) * 0.07; let q = world.here ? 10.5 : 7.4; while (q > 4.6 && place.solid(Math.sin(a) * q, Math.cos(a) * q)) q -= 1.2; CP.set(Math.sin(a) * q, world.here ? 3.1 + Math.sin(still * 0.05) * 1.5 : 1.7, Math.cos(a) * q); CT.set(0, 0.9, 0); } // parked: once around the car, in the real street
-  else if (m === 'above') { const near = nav.view && !nav.view.off ? smooth(140, 40, nav.view.dist) : 0; led = damp(led, nav.on ? 1 : 0, 1.5, dt); CP.set((-3.7 + led * 0.75 + g * 0.5) * (1 - near * 0.8) - world.gx * 1.6, 2.75 + g * 1.3 + near * 5.2, 7.4 + led * 0.4 + g * 2.4 + near * 5.4); CT.set((1.7 + led * 0.4) * (1 - near * 0.7) + yaw * 7 * (1 - near * 0.5), 0.75, -7.5 - g * 7 - near * 1.5); if (camera.aspect < 1) { CP.x *= 0.62; CP.y += 1.6; CP.z += 2.6; CT.z += 5.5; CT.y -= 0.7; CT.x += 0.3; } } // over the left shoulder, low enough to see the wheels turn; higher before a junction
+  else if (m === 'above') { const near = nav.view && !nav.view.off ? smooth(140, 40, nav.view.dist) : 0; CP.set((-3.7 + g * 0.5) * (1 - near * 0.8) - world.gx * 1.6, 2.75 + g * 1.3 + near * 5.2, 7.4 + g * 2.4 + near * 5.4); CT.set(1.7 * (1 - near * 0.7) + yaw * 7 * (1 - near * 0.5), 0.75, -7.5 - g * 7 - near * 1.5); if (camera.aspect < 1) { CP.x *= 0.62; CP.y += 1.6; CP.z += 2.6; CT.z += 5.5; CT.y -= 0.7; CT.x += 0.3; } } // over the left shoulder, low enough to see the wheels turn; higher before a junction
   else if (m === 'chase') { CP.set(-world.gx * 1.1 + 0.0, 2.12 + g * 0.2, 7.35 + g * 0.9 - world.accel * 0.12); CT.set(yaw * 6, 1.12, -9); } else if (m === 'low') { CP.set(2.05, 0.95, 5.7); CT.set(-0.6, 0.9, -4); } else if (m === 'front') { CP.set(-2.0, 1.0, -6.4); CT.set(0.25, 0.72, 0.2); } else { CP.set(0, 42, 20); CT.set(0, 0, -19); }
   if (city.turn || city.tip) { if (performance.now() - city.touched > 3500) { city.turn = damp(city.turn, 0, 2, dt); city.tip = damp(city.tip, 0, 2, dt); if (Math.abs(city.turn) + Math.abs(city.tip) < 0.01) city.turn = city.tip = 0; } const q = Math.hypot(CP.x, CP.z), a = Math.atan2(CP.x, CP.z) + city.turn, k = clamp(Math.abs(city.turn) * 2 + Math.abs(city.tip)); CP.set(Math.sin(a) * q, Math.max(0.7, CP.y + city.tip * 7), Math.cos(a) * q); CT.lerp(V0, k); }
   if (cut) { cam.copy(CP); tgt.copy(CT); }
@@ -177,7 +177,7 @@ function step(dt, t) {
   const gloom = Math.max(dark, smooth(0.2, 0.6, city.b)), night = gloom > (nightly ? 0.4 : 0.5); if (night !== nightly) { nightly = night; document.body.classList.toggle('night', night); } tone = damp(tone, night ? 1 : 0, 5, dt); glass.update(dt, { W: innerWidth, H: innerHeight, g: drive.g, dark: tone, sun: sunNow.az - head });
 }
 let uiT = 0, warned = null, nightly = false, tone = 0; function warn() { const a = world.alert; if (a?.kind === 'speed_camera' && a.d !== warned && world.show > 4) { warned = a.d; say('מצלמת מהירות לפניכם'); } }
-let shot = -1, snap = true, laneT = 0, effFlow = 20, wet = 0, lastLat = 0, led = 0;
+let shot = -1, snap = true, laneT = 0, effFlow = 20, wet = 0, lastLat = 0;
 /* While the city covers the street, get everything in the street ready, so that the dive down to the car is smooth. */
 let warm = 0; function prepare() { warm = 1; renderer.setRenderTarget(post.rt); const r = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); r.catch(() => {}).finally(() => { warm = 2; }); }
 function draw() {

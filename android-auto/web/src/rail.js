@@ -1,18 +1,18 @@
 import * as THREE from 'three';
-import { draw, namePlate, plan } from './board.js';
+import { draw, namePlate, plan, plateSize } from './board.js';
 import { FACES } from './faces.js';
 import { metres } from './util.js';
 
 /* How far ahead a sign is announced (metres), how much it matters (0 first), what it says. */
 const KIND = { event: [900, 0], board: [600, 1], speed_camera: [500, 1, 'מצלמת מהירות'], stop: [180, 2, 'עצור'], give_way: [180, 2, 'תן זכות קדימה'], limit: [220, 2, 'מהירות מרבית'], street: [130, 4], crossing: [110, 5, 'מעבר חציה'], crossing_sign: [110, 5, 'מעבר חציה'] };
-const family = (k) => (k.startsWith('limit') ? 'limit' : k === 'crossing_sign' ? 'crossing' : k), info = (k) => KIND[family(k)], ONCE = new Set(['limit', 'street', 'crossing', 'stop', 'give_way']);
+const family = (k) => (k.startsWith('limit') ? 'limit' : k === 'crossing_sign' ? 'crossing' : k), info = (k) => KIND[family(k)], ONCE = new Set(['board', 'limit', 'street', 'crossing', 'stop', 'give_way']);
 /* A direction sign keeps its real shape; on the screen its letters are as large as the space allows. */
-const scale = (q) => Math.min(2.7, 50 / q.w, 21 / q.t), BELOW = 5, SMALL = 12.4; const shape = (s) => (s.spec.plan ??= plan(s.spec));
-export const tall = (s) => (s.kind !== 'board' ? SMALL : s.spec ? shape(s).t * scale(shape(s)) + BELOW + 1.6 : 24.2);
+const BELOW = 6.4, SMALL = 12.4, shape = (s) => (s.spec ? (s.spec.plan ??= plan(s.spec)) : (s.plate.size ??= plateSize(s.plate))), scale = (s, q) => (s.kind !== 'board' ? Math.min(2.7, 10.4 / q.t, 46 / q.w) : s.spec ? Math.min(4, 56 / q.w, 31 / q.t) : Math.min(4, 56 / q.w, 19 / q.t));
+export const tall = (s) => (s.kind !== 'board' ? SMALL : s.spec || s.plate ? shape(s).t * scale(s, shape(s)) + BELOW + 1.8 : 24.2);
 /** The signs that fit in `room` (hundredths of the screen), nearest first. One that is already up stays until it is passed. */
 export function choose(signs, along, up, room) {
   const seen = new Set(), near = signs.filter((s) => { const q = info(s.kind), d = s.d - along; return q && d > 1 && d < q[0] * (up.has(s.id) ? 1.15 : 1); }).sort((a, b) => a.d - b.d).filter((s) => { const f = family(s.kind); if (ONCE.has(f) && seen.has(f)) return false; seen.add(f); return true; });
-  const out = []; let left = room; for (const s of near.slice().sort((a, b) => info(a.kind)[1] - (up.has(a.id) ? 1.5 : 0) - info(b.kind)[1] + (up.has(b.id) ? 1.5 : 0) || a.d - b.d)) { const h = tall(s); if (h <= left) { left -= h; out.push(s); } } return out.sort((a, b) => a.d - b.d);
+  const out = []; let left = room; for (const s of near.slice().sort((a, b) => info(a.kind)[1] - (up.has(a.id) ? 1.5 : 0) - info(b.kind)[1] + (up.has(b.id) ? 1.5 : 0) || a.d - b.d)) { const h = tall(s); if (h <= left) { left -= h; out.push(s); } } return out.sort((a, b) => (b.kind === 'board') - (a.kind === 'board') || a.d - b.d); // the sign over the road always stands above the others
 }
 export { metres };
 
@@ -20,7 +20,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 /** The sign itself, just as it stands on the road; g: pixels to a hundredth of the screen. */
 function picture(s, g) {
   const c = document.createElement('canvas'), d = g * Math.min(2, devicePixelRatio || 1), size = (w, h) => { c.style.width = `calc(var(--g)*${w.toFixed(2)})`; c.style.height = `calc(var(--g)*${h.toFixed(2)})`; };
-  if (s.kind === 'board') { const q = shape(s), k = scale(q); draw(c, s.spec, k * d, q); size(q.w * k, q.t * k); c.className = 'plate'; } else if (s.plate) { const q = namePlate(document.createElement('canvas'), s.plate, s.side, 4), k = Math.min(2.7, 10.4 / q.t, 46 / q.w); namePlate(c, s.plate, s.side, k * d); size(q.w * k, q.t * k); } else { c.width = c.height = 256; (FACES[s.face ?? s.kind] ?? FACES.danger)(c.getContext('2d')); size(10.8, 10.8); } return c;
+  if (s.spec || s.plate) { const q = shape(s), k = scale(s, q); if (s.spec) { draw(c, s.spec, k * d, q); c.className = 'plate'; } else namePlate(c, s.plate, s.side, k * d); size(q.w * k, q.t * k); } else { c.width = c.height = 256; (FACES[s.face ?? s.kind] ?? FACES.danger)(c.getContext('2d')); size(10.8, 10.8); } return c;
 }
 
 /** The signs of the road on the right of the screen: each in its own shape, with nothing behind it. It flies out of its real place, and past the viewer once it is behind the car. */

@@ -27,6 +27,8 @@ const known = async () => { const n = new Names(); n.read(await file('names.txt'
 test('direction signs say what the map says, in three languages where the map knows them, or nothing', async () => {
   const n = await known(), w = wording({ destination: 'ירושלים;מקום לא מוכר', 'destination:ref': '1;4', 'destination:symbol': 'airport' }, n);
   assert.deepEqual(w, { to: [{ he: 'ירושלים', ar: 'القدس', en: 'Jerusalem' }, { he: 'מקום לא מוכר', ar: '', en: '' }], ref: ['1', '4'], air: true, med: false }); assert.equal(wording({ highway: 'motorway_link' }, n), null); assert.equal(wording({ 'destination:he': 'חיפה', destination: 'Haifa' }, n).to[0].en, 'Haifa');
+  const mixed = { destination: 'ירושלים;חיפה;Jerusalem;Haifa' }; assert.deepEqual(wording(mixed, n).to.map((q) => q.en), ['Jerusalem', 'Haifa']);
+  n.learn({ destination: 'ירושלים;עיר א', 'destination:lang:en': 'Town A;Jerusalem' }); assert.equal(n.find('עיר א').en, 'Town A', 'the order on the sign is read from a name that is known'); n.learn({ destination: 'עיר ב;עיר ג', 'destination:lang:en': 'Town C;Town B' }); assert.equal(n.find('עיר ב').en, '', 'never guessed');
   n.learn({ destination: 'איילון צפון', 'destination:lang:ar': 'أيالون شمال', 'destination:lang:en': 'Ayalon North' }); assert.equal(n.find('איילון צפון').en, 'Ayalon North'); assert.equal(n.find('חיפה (מרכז)').en, 'Haifa (Center)');
 });
 test('signs keep the measures of the official manual', async () => {

@@ -7,14 +7,18 @@ export function unpack(flat) { const L = []; for (let i = 0, a = 0, b = 0; i + 1
 
 /** Official open data that travels inside the app: junctions with traffic lights, and every street in the country. No key, no network. */
 export class Gov {
-  constructor() { this.lights = []; this.version = 0; this.towns = null; }
-  async start() { try { this.lights = unpack(await (await fetch(FILE('lights.json'))).json()); this.version++; } catch (e) { console.warn('lights', e.message); } }
+  constructor() { this.lights = []; this.boards = []; this.version = 0; this.towns = null; }
+  async start() { try { this.lights = unpack(await (await fetch(FILE('lights.json'))).json()); this.version++; } catch (e) { console.warn('lights', e.message); } try { this.boards = signposts(await (await fetch(FILE('signs.txt'))).text()); this.version++; } catch (e) { console.warn('signs', e.message); } }
   /** Junctions with traffic lights in a box of r metres around a point. */
   near(p, r) { const a = r / 110900, b = r / (111320 * Math.cos((p.lat * Math.PI) / 180)); return this.lights.filter((q) => Math.abs(q.lat - p.lat) < a && Math.abs(q.lon - p.lon) < b); }
+  /** Roads whose direction signs are known, in the same box. */
+  signs(p, r) { const a = r / 110900, b = r / (111320 * Math.cos((p.lat * Math.PI) / 180)); return this.boards.filter((q) => Math.abs(q.p[0].lat - p.lat) < a && Math.abs(q.p[0].lon - p.lon) < b); }
   /** Read the street list; it happens once, when somebody first looks for an address. */
   open() { return (this.opening ??= (async () => { const text = await (await fetch(FILE('streets.txt'))).text(); await new Promise((ok) => { const me = this; work.add('towns', (function* () { me.towns = yield* towns(text); ok(); })(), 1); }); })().catch((e) => { this.opening = null; console.warn('streets', e.message); })); }
   suggest(text, near = [], n = 8) { return this.towns ? suggest(this.towns, text, near, n) : []; }
 }
+/** What the signs over the roads say, in the words of the map's own tags. */
+export const signposts = (text) => text.split('\n').filter(Boolean).map((l) => { const [g, to, ref, sym, highway] = l.split('|'), tags = { highway, destination: to }; if (ref) tags['destination:ref'] = ref; if (sym) tags['destination:symbol'] = sym; return { p: unpack(g.split(' ').map(Number)), tags }; });
 export function* towns(text) { const out = []; for (const line of text.split('\n')) { const [name, list] = line.split('\t'), streets = list ? list.split('|') : []; out.push({ name: name.replace(/ - /g, '-'), key: plain(name), streets, keys: null, size: streets.length }); if (out.length % 40 === 0) yield; } for (const t of out) { t.keys = t.streets.map((s) => ` ${plain(s)}`); yield; } return out; }
 /** Streets whose words begin the way the typed words do. Towns named in `near` come first, then the larger ones. */
 export function suggest(list, text, near = [], n = 8) {

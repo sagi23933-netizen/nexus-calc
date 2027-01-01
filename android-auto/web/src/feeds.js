@@ -2,6 +2,7 @@ import { getJson } from './net.js';
 import { clamp } from './util.js';
 import { parsePoints, parseWays, project } from './geo.js';
 
+/* Three public servers hold the same map; when one is busy the next is asked at once. */
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 
 export function parseWeather(j) {
@@ -30,7 +31,7 @@ export class Feeds {
     const w = this.world, p = w.pos; if (!p) return;
     if (this.#moved(this.wAt) > 8000 ? this.#due('weather', 20, now) : this.#due('weather', 600, now)) this.#run('weather', now, async () => {
       const q = new URLSearchParams({ latitude: p.lat.toFixed(2), longitude: p.lon.toFixed(2), current: 'temperature_2m,precipitation,weather_code,cloud_cover,wind_speed_10m,visibility', wind_speed_unit: 'ms', timezone: 'auto' });
-      try { this.sky = parseWeather(await getJson(`https://api.open-meteo.com/v1/forecast?${q}`)); } catch { this.sky = parseMet(await getJson(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${p.lat.toFixed(2)}&lon=${p.lon.toFixed(2)}`)); } w.weather = this.sky; this.wAt = { ...p }; });
+      const first = getJson(`https://api.open-meteo.com/v1/forecast?${q}`).then(parseWeather).catch(() => null), sky = await Promise.race([first, new Promise((ok) => setTimeout(ok, 3000))]); if (sky) this.sky = sky; else { this.sky = parseMet(await getJson(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${p.lat.toFixed(2)}&lon=${p.lon.toFixed(2)}`)); } w.weather = this.sky; this.wAt = { ...p }; });
   }
   /** A new key deserves an immediate try. */
   retry(k) { delete this.t[k]; delete this.fail[k]; this.st[k] = {}; if (k === 'flow') this.flow = null; }
@@ -40,7 +41,7 @@ export class Feeds {
       const at = `(around:${Math.round(rad)},${p.lat.toFixed(5)},${p.lon.toFixed(5)})`, q = `[out:json][timeout:15];(way${at}[highway~"^(motorway|trunk|primary|secondary|tertiary${rad < 1000 ? '|unclassified|residential|living_street' : ''})(_link)?$"];node${at}[highway~"^(traffic_signals|crossing|stop|give_way|speed_camera|motorway_junction)$"];node${at}[traffic_sign];);out tags geom qt;`;
       // Streets hardly change: what was fetched here in the last days is used at once, and is still there when the free service is busy.
       const take = (j) => { this.ways = parseWays(j); this.points = parsePoints(j); this.version++; this.rAt = { ...p }; this.rad = rad; }, k = `${p.lat.toFixed(2)}_${p.lon.toFixed(2)}_${rad < 1000 ? 's' : 'l'}`, old = await recall(k); if (old && now - old.t < 6e8 && (old.rad ?? 0) >= 1000) { take(old.j); this.rad = Math.max(200, old.rad - Math.hypot(...project(p.lat, p.lon, old.at))); return; }
-      const wide = Math.max(rad, 1100); try { const j = await getJson(OVERPASS[(this.fail.roads || 0) % OVERPASS.length], { method: 'POST', body: new URLSearchParams({ data: q.replaceAll(`around:${Math.round(rad)},`, `around:${Math.round(wide)},`) }) }); if (!j.elements?.length) throw Object.assign(new Error('empty answer'), { status: 204 }); take(j); this.rad = wide; remember(k, { t: now, rad: wide, at: { lat: p.lat, lon: p.lon }, j }); } catch (e) { if (old && this.rAt !== old) { take(old.j); } throw e; } });
+      const wide = Math.max(rad, 1100); try { let j = null, bad; for (let i = 0; i < OVERPASS.length && !j; i++) try { const r = await getJson(OVERPASS[((this.fail.roads || 0) + i) % OVERPASS.length], { method: 'POST', body: new URLSearchParams({ data: q.replaceAll(`around:${Math.round(rad)},`, `around:${Math.round(wide)},`) }) }); if (r.elements?.length) j = r; else bad = Object.assign(new Error('empty answer'), { status: 204 }); } catch (e) { bad = e; } if (!j) throw bad; take(j); this.rad = wide; remember(k, { t: now, rad: wide, at: { lat: p.lat, lon: p.lon }, j }); } catch (e) { if (old && this.rAt !== old) { take(old.j); } throw e; } });
     if (w.key && (moved(this.fAt) > 500 ? this.#due('flow', 20, now) : this.#due('flow', 60, now))) this.#run('flow', now, async () => {
       const q = new URLSearchParams({ point: `${p.lat.toFixed(5)},${p.lon.toFixed(5)}`, unit: 'KMPH', key: w.key }); this.flow = parseFlow(await getJson(`https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/12/json?${q}`)); this.flowT = now; this.fAt = { ...p }; });
     if (this.flow && now - this.flowT < 240000) w.traffic = this.flow; else this.#own(now);

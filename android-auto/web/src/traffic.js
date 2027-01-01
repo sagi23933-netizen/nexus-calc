@@ -17,8 +17,8 @@ export class Traffic {
     this.road = road; this.glows = glows; this.group = new THREE.Group(); this.cars = [];
     this.types = buildFleet(models); this.total = this.types.reduce((a, t) => a + t.w, 0);
     const near = this.types, far = near.map((t) => ({ ...t, parts: t.parts.filter((q) => q.body || q.lamp || q.geo.index?.count > 900 || q.geo.index?.count < 20).map((q) => ({ ...q, mat: q.farMat ?? q.mat, far: true, geo: q.lamp ? q.geo : lighter(q.geo, t.bus ? 0.1 : 0.22) })) })); near.forEach((t, i) => (t.far = far[i])); this.all = [...near, ...far]; this.reach = 48;
-    for (const t of this.all) { t.roll = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2).setUsage(THREE.DynamicDrawUsage); for (const q of t.parts) {
-      let geo = q.geo; if (geo.attributes.aHub) { geo = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(q.geo.attributes)) geo.setAttribute(k, a); geo.setIndex(q.geo.index); geo.setAttribute('aRoll', t.roll); }
+    for (const t of this.all) { t.roll = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2).setUsage(THREE.DynamicDrawUsage); t.veil = new THREE.InstancedBufferAttribute(new Float32Array(MAX), 1).setUsage(THREE.DynamicDrawUsage); t.tall ??= t.parts.reduce((a, q) => { const b = q.geo.attributes.position; for (let i = 1; i < b.array.length; i += b.itemSize) if (b.itemSize === 3 && !b.normalized) a = Math.max(a, b.array[i]); return a; }, t.bus ? 3.1 : 1.5); for (const q of t.parts) {
+      const geo = new THREE.BufferGeometry(); for (const [k, a] of Object.entries(q.geo.attributes)) geo.setAttribute(k, a); geo.setIndex(q.geo.index); geo.setAttribute('aVeil', t.veil); if (q.geo.attributes.aHub) geo.setAttribute('aRoll', t.roll);
       const m = (q.mesh = new THREE.InstancedMesh(geo, q.mat, MAX)); m.count = 0; m.frustumCulled = false; m.castShadow = !!q.body && !q.far; m.receiveShadow = !!q.body && !q.far; m.renderOrder = -3; if (q.tinted || q.lamp) m.setColorAt(0, c.set(1, 1, 1)); this.group.add(m);
     } }
     // Occlusion under each car: without it they float.
@@ -98,18 +98,23 @@ export class Traffic {
     this.cars = this.cars.filter((k) => k.s - ego < FAR + 40 && k.s - ego > NEAR - 30);
   }
   /** One instance of a type. `lit` = lamp brightness, `brake` 0..1. */
-  #put(t, x, y, z, yaw, color, lit, brake, spin = 0, steer = 0) {
+  #put(t, x, y, z, yaw, color, lit, brake, spin = 0, steer = 0, veil = 0) {
     if (x * x + z * z > this.reach ** 2) t = t.far;
-    const i = t.n; if (i >= MAX) return false; t.n++; t.roll.setXY(i, spin, steer); o.position.set(x, y, z); o.rotation.set(0, yaw, 0); o.scale.setScalar(1); o.updateMatrix();
+    const i = t.n; if (i >= MAX) return false; t.n++; t.roll.setXY(i, spin, steer); t.veil.setX(i, veil); o.position.set(x, y, z); o.rotation.set(0, yaw, 0); o.scale.setScalar(1); o.updateMatrix();
     for (const q of t.parts) { q.mesh.setMatrixAt(i, o.matrix); if (q.tinted) q.mesh.setColorAt(i, color); else if (q.lamp === 'tail') q.mesh.setColorAt(i, c.setRGB(0.05 + lit * 1.5 + brake * 6, 0.002 + brake * 0.16 + lit * 0.02, 0.002 + brake * 0.08 + lit * 0.012)); else if (q.lamp) q.mesh.setColorAt(i, c.setRGB(0.05 + lit * 7, 0.05 + lit * 6.7, 0.05 + lit * 6.1)); }
     if (this.ns < MAX * 2) { o.position.y = y + 0.015; o.scale.set(t.W * 1.12, 1, t.L * 1.06); o.updateMatrix(); this.shade.setMatrixAt(this.ns++, o.matrix); } return true;
   }
-  draw(night, time) {
+  /** How much of a car must vanish: all of it when the viewer is inside, most of it when it hides our own car from him. f: forward, r: right. */
+  #hides(t, px, pz, fx, fz, rx, rz, eye) {
+    for (const [s, wide, goal] of [[0, 1.1, 1], [0.2, 0.1, 0.86], [0.4, 0.1, 0.86], [0.6, 0.1, 0.86]]) { const x = eye.x * (1 - s) - px, z = eye.z * (1 - s) - pz, y = lerp(eye.y, 0.9, s); if (y < t.tall + wide * 0.6 && Math.abs(x * fx + z * fz) < t.L / 2 + wide * 1.3 && Math.abs(x * rx + z * rz) < t.W / 2 + wide) return goal; } return 0;
+  }
+  draw(night, time, eye = null) {
+    const dt = clamp(time - (this.was ?? time), 0, 0.2); this.was = time;
     for (const t of this.all) t.n = 0; this.ns = 0; const blink = time % 0.8 < 0.45, on = clamp(night * 1.6), { road } = this;
     for (const k of this.cars) {
       if (k.dir < 0 && road.lanesAt(k.s, -1) < 1) continue;
-      const t = k.type, bend = road.at(k.s + t.base / 2, 0, p).h - road.at(k.s - t.base / 2, 0, p).h; road.at(k.s, k.lat, p); const yaw = -p.h + (k.dir < 0 ? Math.PI : 0) - k.yaw; if (!this.#put(t, p.x, 0, p.z, yaw, k.color, on, k.brake, k.spin, clamp(bend * k.dir + k.yaw * 1.6, -0.6, 0.6))) continue;
-      const sx = -Math.sin(yaw), cx = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw), hf = t.hz + 0.05, hb = t.tz + 0.05, h = t.L / 2; // forward and right vectors
+      const t = k.type, bend = road.at(k.s + t.base / 2, 0, p).h - road.at(k.s - t.base / 2, 0, p).h; road.at(k.s, k.lat, p); const yaw = -p.h + (k.dir < 0 ? Math.PI : 0) - k.yaw; const sx = -Math.sin(yaw), cx = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw); const goal = eye && p.x * p.x + p.z * p.z < 900 ? this.#hides(t, p.x, p.z, sx, cx, rx, rz, eye) : 0; k.veil = k.veil === undefined ? goal : damp(k.veil, goal, goal ? 9 : 4, dt); if (k.veil > 0.97) continue; if (!this.#put(t, p.x, 0, p.z, yaw, k.color, on, k.brake, k.spin, clamp(bend * k.dir + k.yaw * 1.6, -0.6, 0.6), k.veil)) continue; if (k.veil > 0.5) continue;
+      const hf = t.hz + 0.05, hb = t.tz + 0.05, h = t.L / 2; // forward and right vectors
       for (const q of [-1, 1]) {
         const fx = p.x + sx * hf + rx * t.headX * q, fz = p.z + cx * hf + rz * t.headX * q, bx = p.x - sx * hb + rx * t.lampX * q, bz = p.z - cx * hb + rz * t.lampX * q;
         if (k.dir < 0) { if (on > 0.05) this.glows.add(fx, t.lampY[1], fz, 0.8 * on, 0.78 * on, 0.7 * on, 1.5); }
@@ -121,7 +126,7 @@ export class Traffic {
         this.glows.pool(p.x - sx * (h + 1.6), p.z - cx * (h + 1.6), yaw, 2.6, 4, 0.08 * on + k.brake * 0.2, 0.004, 0.003);
       }
     }
-    for (const t of this.all) { if (t.n) t.roll.needsUpdate = true; for (const { mesh: m } of t.parts) { m.count = t.n; m.visible = t.n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
+    for (const t of this.all) { if (t.n) t.roll.needsUpdate = t.veil.needsUpdate = true; for (const { mesh: m } of t.parts) { m.count = t.n; m.visible = t.n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; } }
     this.shade.count = this.ns; this.shade.instanceMatrix.needsUpdate = true;
   }
 }

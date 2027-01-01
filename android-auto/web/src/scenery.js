@@ -20,6 +20,11 @@ function roundNormals(g, amount) {
 /** Nothing that grows or stands between the eye and the car may hide it: it dissolves. */
 const SEE = (s, k = 1) => s.replace('#include <common>', '#include <common>\nuniform float uNear;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n{ float nd=length(vViewPosition); if(nd<uNear*@K&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>smoothstep(.72,1.,nd/(uNear*@K))) discard; }'.replaceAll('@K', k.toFixed(2)));
 export function through(m, u, k = 1) { const first = m.onBeforeCompile, key = Object.hasOwn(m, 'customProgramCacheKey') ? m.customProgramCacheKey() : Object.hasOwn(m, 'onBeforeCompile') ? first.toString() : ''; m.onBeforeCompile = (sh, r) => { first.call(m, sh, r); sh.uniforms.uNear = u.uNear; sh.fragmentShader = SEE(sh.fragmentShader, k); }; m.customProgramCacheKey = () => `${key}through${k}`; return m; }
+/** Fades single cars out by their own `aVeil` (0 … 1), dot by dot, so that nothing ever stands between the viewer and our car. */
+export function veiled(m) {
+  const first = m.onBeforeCompile, key = m.customProgramCacheKey(); m.onBeforeCompile = (sh, r) => { first.call(m, sh, r); sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aVeil; varying float vVeil;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvVeil=aVeil;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vVeil;').replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nif(vVeil>.01&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))<vVeil*1.02) discard;'); }; m.customProgramCacheKey = () => `${key}veil`; return m;
+}
 function foliage(map, u, sway, extra = {}, near = true) {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.8, envMapIntensity: 0.85, vertexColors: true, ...extra });
   m.onBeforeCompile = (sh) => {

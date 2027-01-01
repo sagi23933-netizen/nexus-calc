@@ -1709,3 +1709,49 @@
 הר יונה ג'||Har Yona C
 פסגות אפק||Psagot Afek
 קיראון||Kir'on
+יציאה להר חוצבים||Exit to Har Hotsvim
+כביש חוצה ישראל|طريق عابر اسرائيل|Trans-Israel Highway
+דרום||South
+איילון צפון|أيالون شمال|Ayalon North
+תל אביב|تل أبيب|Tel Aviv
+פתח תקוה||Petah Tikva
+יהוד||Yehud
+כביש ירושלים תל אביב|طريق القدس تل أبيب|Jerusalem Tel-Aviv Highway
+ראשון לציון (מערב)||R LeZiyyon (w)
+ראשון ציון||Rishon LeZiyyon
+מודיעין||Modi'in
+צפון||North
+שדרות לוי אשכול||Sderot Levi Eshkol
+תל אביב-יפו||Tel Aviv-Yafo
+לה גוורדייה|شارع لا جوارديا|La Guardia Street
+ההלכה|أكادير|HaHalacha
+דרך השלום|طريق هشلوم|HaShalom Road
+רמלה (דרום)||Ramla (south)
+באקה אלג'רביה||Baka-al Gharbiya
+עטרות||Atarot
+חיל השריון||Heyl HaShiryon
+ראשון לציון (רח' מוטה גור)||Rishon LeZiyyon (Mota Gur St.)
+כביש מכבית|طريق مكابيت|Maccabit Road
+תחנה מרכזית|محطة الباصات المركزية|Central Bus Station
+איילון דרום||Ayalon South
+אלפי מנשה|الفي منشي|Alfe Menashe
+אשדוד (דרום)||Ashdod (South)
+הרכבת|هركڤت|HaRakevet
+שערי ירושלים||Sha'are Yerushalayim
+מרכז גרעיני שורק||Soreq Nuclear Center
+שדרות התעופה||Sderot HaTeufa
+כביש החוף||2 South
+תל אביב )ד אשדוד(||Tel Aviv (Via Ashdod)
+לה גווארדיה||La Guardia
+שד' העתיד||Atid Boulevard
+קרית אונו||Qiryat Ono
+לקייה||Lakiyya
+ראשון לציון (מרכז)||Rishon LeZiyyon (center)
+המכבים|مكابيم|HaMaccabim
+דרך תל-אביב||Tel-Aviv road
+שדרת בנימין בלוך||Benjamin Bloch Avenue
+מבשרת ציון (מע')||Mevaseret Tsiyon (W)
+צרפת||Tsarfat
+כרמיאל (מערב)||784
+באר-שבע||60
+נתן אלבז|الباز, نتان|Nathan Elbaz

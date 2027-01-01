@@ -6,7 +6,9 @@ A black Zeekr 7GT on a 3D copy of the road you are really on, with navigation. E
 - **Traffic**: the number of cars on screen follows the measured speed of the road (TomTom Flow, free key). Without a measurement there are no cars and the screen says so.
 - **Navigation**: search, routes, alternatives, traffic delays, lanes, charging stations and incidents from TomTom with your own key; Hebrew voice from the phone's speech engine.
 - **Road**: bends, lanes, junctions, buildings, lights, crossings, road signs, direction signs (`destination`) and names around the car's position from OpenStreetMap (Overpass and OpenFreeMap, no key); real ground heights from the open Terrain Tiles.
-- **Inside the app** (`npm run gov` refreshes it from data.gov.il): every junction with traffic lights and every street name in Israel.
+- **Inside the app** (`npm run gov` refreshes it from data.gov.il): every junction with traffic lights and every street name in Israel. `scripts/names.mjs` adds the places on direction signs in three languages and about 2,000 mapped direction signs, so they show even when Overpass is slow.
+- **Direction signs** are drawn to the measures of the Ministry of Transport's sign manual (2016). Their words come from the map, so a real sign may say something slightly different; a road without mapped signs shows the name of the next street instead.
+- **Screen**: navigation in a column on the left, speed, limit and the next traffic light in the middle, the road sign always large at the top right with the small signs under it. Turns are marked by standing chevrons in the world. The traffic light shows where the next one is, never its colour: no open data has that.
 - **From above**: the same world as a city of light with the whole route in it; choosing a destination climbs up, starting dives back to the car.
 - **Light and weather**: Israel time with the real sun and moon position; Open-Meteo for cloud, rain, fog and wind.
 

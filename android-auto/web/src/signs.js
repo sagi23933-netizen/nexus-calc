@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { beamMaterial } from './city.js';
+import { plain } from './gov.js';
+import { swing } from './guide.js';
+import { move } from './nav.js';
 import { clamp, lerp, smooth } from './util.js';
 import { work } from './work.js';
 
@@ -28,10 +31,16 @@ export class Signs {
     } list.sort((a, b) => a.d - b.d); this.list = list;
     for (const q of incidents) { if (!KIND[q.kind]) continue; yield; const [x, y] = this.place.frame.at(q.lat, q.lon), l = line.locate(x, y, along, 50, 1200); if (Math.abs(l.off) < 22 && l.d > along + 15 && l.d < along + 900) events.push({ id: `event|${q.kind}|${Math.round(x)}|${Math.round(y)}`, kind: 'event', face: q.kind === 8 || q.kind === 7 ? 'closed' : 'danger', d: l.d, x, y, h: 3, text: KIND[q.kind] }); } this.events = events.sort((a, b) => a.d - b.d);
   }
-  /** Everything for the rail, from the place and from here. */
-  get all() { const out = [...this.list.filter((o) => o.text !== this.own), ...this.events, ...(this.place.posts ?? []).filter((q) => q.kind !== 'traffic_signals')]; for (const b of this.place.boards ?? []) for (const [k, at] of [['exit', b.at], ['ahead', b.middle]]) if (b[k]) out.push({ id: `board|${k}|${Math.round(b.x)}|${Math.round(b.y)}`, kind: 'board', d: b.d, x: b.x + Math.cos(b.h) * at, y: b.y - Math.sin(b.h) * at, h: 7, spec: b[k] }); return out; }
+  /** Everything for the rail, from the place and from here. Of a gantry it shows the panel that concerns us: on a route the one we follow, otherwise the exit. */
+  get all() {
+    const { place, nav } = this, v = nav?.on && nav.view && !nav.view.off ? nav.view : null, out = [...this.events, ...(place.posts ?? []).filter((q) => q.kind !== 'traffic_signals')]; let street = '';
+    for (const b of place.boards ?? []) { const k = v && !b.mine && b.ahead ? 'ahead' : 'exit', at = k === 'exit' ? b.at : b.middle; out.push({ id: `board|${k}|${Math.round(b.x)}|${Math.round(b.y)}`, kind: 'board', d: b.d, x: b.x + Math.cos(b.h) * at, y: b.y - Math.sin(b.h) * at, h: 7, spec: b[k] }); }
+    // No sign hangs over the next turn? Then the name plate of the street we turn into takes its place.
+    if (v && v.next.street && v.dist < 450 && swing(v.next, move(v.next).side === 'left' ? -1 : 1) && !out.some((q) => q.kind === 'board' && q.d < this.along + v.dist + 60)) { street = v.next.street; if (this.into?.step !== v.next) this.into = { step: v.next, plate: place.names.find(street) }; out.push({ id: `into|${street}|${Math.round(v.next.at)}`, kind: 'board', d: this.along + v.dist, side: move(v.next).side === 'left' ? -1 : 1, plate: this.into.plate }); }
+    return [...out, ...this.list.filter((o) => o.text !== this.own && plain(o.text) !== plain(street))];
+  }
   update(dt, t, { line, along, name, nav, incidents, exposure, dark }) {
-    const { road } = this; this.own = name; this.group.visible = true; const glow = lerp(0.95, 0.8, dark) / Math.max(exposure, 0.05); this.u.uGain.value = 1 / Math.max(exposure, 0.05); this.u.uT.value = t % 1000; if (line && (t - this.at > 1 || t < this.at)) { this.at = t; if (line !== this.line) { this.line = line; this.list = []; this.events = []; } if (!work.has('words')) work.add('words', this.#look(line, along, incidents), 0); }
+    const { road } = this; this.own = name; this.nav = nav; this.along = along; this.group.visible = true; const glow = lerp(0.95, 0.8, dark) / Math.max(exposure, 0.05); this.u.uGain.value = 1 / Math.max(exposure, 0.05); this.u.uT.value = t % 1000; if (line && (t - this.at > 1 || t < this.at)) { this.at = t; if (line !== this.line) { this.line = line; this.list = []; this.events = []; } if (!work.has('words')) work.add('words', this.#look(line, along, incidents), 0); }
     const g = nav.on ? nav.dest : null; let far = 1e9; if (g && this.place.frame) { V.set(0, 0, 0); const [x, y] = this.place.frame.at(g.lat, g.lon); this.place.group.updateMatrixWorld(); V.set(x, 0, -y).applyMatrix4(this.place.group.matrixWorld); far = Math.hypot(V.x, V.z); } const show = far < 1300; this.beam.visible = show; this.goal.s.visible = show; if (show) { const k = clamp(far / 220, 0.5, 2.4); this.beam.position.copy(V); this.beam.scale.set(k, 1, k); this.u.uFade.value = smooth(1300, 1000, far) * smooth(4, 18, far); const size = clamp(far * 0.034, 1.3, 30); this.goal.write('היעד', '#e2482a', '#ffffff'); this.goal.put(V.x, 9 + size * 1.4, V.z, size, glow, this.u.uFade.value); }
   }
 }

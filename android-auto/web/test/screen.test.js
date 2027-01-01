@@ -10,7 +10,7 @@ import { seenSpin } from '../src/util.js';
 
 test('signs: nearest first, gone once passed, never more than fit, the one on screen stays', () => {
   const S = [{ id: 'a', kind: 'crossing', d: 150 }, { id: 'b', kind: 'crossing', d: 180 }, { id: 'c', kind: 'speed_camera', d: 420 }, { id: 'd', kind: 'limit50', d: 120 }, { id: 'e', kind: 'board', d: 500 }, { id: 'f', kind: 'nothing known', d: 110 }], ids = (l) => l.map((s) => s.id).join('');
-  assert.equal(ids(choose(S, 100, new Set(), 100)), 'dace'); assert.equal(ids(choose(S, 149.5, new Set(), 100)), 'bce', 'passed signs go'); assert.equal(ids(choose(S, 9000, new Set(), 100)), '');
+  assert.equal(ids(choose(S, 100, new Set(), 100)), 'edac'); assert.equal(ids(choose(S, 149.5, new Set(), 100)), 'ebc', 'passed signs go'); assert.equal(ids(choose(S, 9000, new Set(), 100)), '');
   for (const room of [10, 13, 26, 40, 60]) assert.ok(choose(S, 100, new Set(), room).reduce((a, s) => a + tall(s), 0) <= room); assert.equal(ids(choose(S, 100, new Set(), 24.5)), 'c', 'a camera matters more than a crossing'); assert.ok(ids(choose(S, 100, new Set(['d']), 13)) === 'd');
   assert.equal(metres(8), '10 מ׳'); assert.equal(metres(2), '10 מ׳'); assert.equal(metres(124), '120 מ׳'); assert.equal(metres(1240), '1.2 ק״מ');
 });

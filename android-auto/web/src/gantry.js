@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { through } from './scenery.js';
 import { draw, plan } from './board.js';
-import { list } from './names.js';
+import { list, places } from './names.js';
 
 const MAX = 4, CLEAR = 5.5, PX = 26; // signs in view, free height under a sign in metres, pixels to a letter's height
 /** What is written on a direction sign, from the map's destination tags. Null when nothing is known: a sign is never made up. */
-export function wording(t, names) { const to = list(t['destination:he'] ?? t['destination:lang:he'] ?? t.destination).slice(0, 3), ref = list(t['destination:ref']).slice(0, 2), sym = list(t['destination:symbol']); return to.length || ref.length ? { to: to.map((he) => names?.find(he) ?? { he, ar: '', en: '' }), ref, air: sym.includes('airport'), med: sym.includes('hospital') } : null; }
+export function wording(t, names) { const to = places(t).slice(0, 3), ref = list(t['destination:ref']).slice(0, 2), sym = list(t['destination:symbol']); return to.length || ref.length ? { to: to.map((he) => names?.find(he) ?? { he, ar: '', en: '' }), ref, air: sym.includes('airport'), med: sym.includes('hospital') } : null; }
 
 /** A lattice beam of steel tube, L metres long from x = 0, one metre deep. */
 function truss(L) {
