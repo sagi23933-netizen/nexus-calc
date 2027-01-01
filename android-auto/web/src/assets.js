@@ -4,7 +4,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { MeshoptSimplifier } from 'meshoptimizer/simplifier';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
-const MODELS = ['tucson', 'sedan10', 'hatch', 'duster', 'suv', 'mazda3', 'bus', 'boxtruck', 'sprinter', 'palms', 'datepalm', 'cypress', 'pine', 'tree1', 'tree2', 'bush', 'bush2', 'apt', 'apt2', 'off1', 'off2', 'off3', 'off4'];
+const MODELS = ['tucson', 'sedan10', 'hatch', 'duster', 'suv', 'mazda3', 'bus', 'boxtruck', 'sprinter', 'palms', 'datepalm', 'cypress', 'pine', 'tree1', 'tree2', 'bush', 'bush2'];
 const COLOR = ['asphalt', 'gravel', 'pavers', 'green', 'dry', 'soil', 'concrete', 'f1', 'f2', 'f1_e', 'f2_e'], DATA = ['asphalt_n', 'ground_n', 'pavers_n'];
 const base = (p) => new URL(`a/${p}`, document.baseURI).href;
 

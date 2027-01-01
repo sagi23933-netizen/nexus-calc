@@ -12,7 +12,7 @@ A black Zeekr 7GT driving through a 3D world that follows the real one.
 ## Build
 
     ./gradlew assembleRelease bundleDriveRelease testDriveReleaseUnitTest    # also bundles web/
-    cd web && npm test && npm run dev                # engine alone, demo mode
+    cd web && npm test && npm run dev                # engine alone; it needs a position and a key pushed in from the console
 
 For a release signature add `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); otherwise the debug key is used.
 
