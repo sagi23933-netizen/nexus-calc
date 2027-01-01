@@ -6,33 +6,36 @@
 <title>Zeekr Self</title>
 </head>
 <body>
-<div id="load"><b>ZEEKR SELF</b><i></i></div><canvas id="view"></canvas><canvas id="map"></canvas><div id="src" dir="ltr">© OpenStreetMap · OpenMapTiles · TomTom</div>
+<div id="load"><b>ZEEKR SELF</b><i></i><small dir="ltr">© OpenStreetMap · OpenMapTiles · TomTom</small></div><canvas id="view"></canvas><canvas id="map"></canvas>
 <div id="hud">
-  <div class="tl"><div id="road"></div><div class="line"><span id="tstate"></span><span id="tinfo"></span></div></div>
-  <div class="tr"><div id="clock"></div><div id="wx"></div></div>
-  <div id="sprint"></div><div id="alert" hidden></div>
-  <div class="sp"><div id="limit" hidden></div><span id="speed">0</span><div class="unit">km/h</div></div>
-  <div class="bl"><div id="trip"></div></div>
+  <div id="clock" class="glass" role="img"></div>
+  <div id="pace" class="glass"><div id="limit" hidden></div><div><span id="speed">0</span><div class="unit">km/h</div></div></div>
+  <div id="note" class="glass" role="status" hidden></div>
+  <div id="sprint"></div>
 </div>
 <div id="nav">
-  <button id="turn" type="button" aria-label="רשימת הפניות" hidden><span id="tIcon"></span><span class="t"><b id="tDist"></b><span id="tText"></span><small id="tExit"></small></span><span id="tThen"><small>ואז</small><span id="tThenIcon"></span></span><span id="tLanes"></span></button>
+  <button id="turn" class="glass" type="button" aria-label="רשימת הפניות" hidden><span id="tIcon"></span><span class="t"><b id="tDist"></b><span id="tText"></span><small id="tExit"></small></span><span id="tThen"><small>ואז</small><span id="tThenIcon"></span></span><span id="tLanes"></span></button>
+  <div id="rail" aria-label="השלטים שבדרך"></div>
   <div id="foot">
-    <div id="eta" hidden><div><b id="eTime"></b><span id="eLeft"></span><span id="eDelay"></span></div><button id="endBtn" type="button">סיים</button></div>
-    <div class="row" id="dock"><button id="goBtn" type="button">לאן נוסעים?</button><button id="viewBtn" type="button">מלמעלה</button><button id="menuBtn" type="button">תפריט</button></div>
+    <div id="eta" class="glass" hidden><div><b id="eTime"></b><span id="eLeft"></span><span id="eDelay"></span></div><button id="endBtn" type="button">סיים</button></div>
+    <div id="dock" class="glass"><i id="pill"></i>
+      <button id="goBtn" type="button"><svg viewBox="0 0 24 24"><circle cx="10.500" cy="10.500" r="6.500"/><path d="M15.400 15.400 20.500 20.500"/></svg><span>לאן נוסעים?</span></button>
+      <button id="viewBtn" type="button"><svg viewBox="0 0 24 24"><path d="M12 3 20.500 7.500 12 12 3.500 7.500ZM3.500 12 12 16.500 20.500 12M3.500 16.500 12 21 20.500 16.500"/></svg><span>מלמעלה</span></button>
+      <button id="menuBtn" type="button"><svg viewBox="0 0 24 24"><path d="M4 7.500H20M4 16.500H20"/><circle cx="9" cy="7.500" r="2.600"/><circle cx="15" cy="16.500" r="2.600"/></svg><span>תפריט</span></button></div>
   </div>
 </div>
-<section id="go" class="panel" aria-label="יעד" hidden>
-  <div id="find"><header><input id="q" type="text" inputmode="none" autocomplete="off" placeholder="כתובת או שם מקום" aria-label="חיפוש יעד"><button id="goX" type="button">סגור</button></header>
+<section id="go" class="panel glass" aria-label="יעד" hidden>
+  <div id="find"><header><input id="q" type="text" inputmode="none" autocomplete="off" placeholder="כתובת או שם מקום" aria-label="חיפוש יעד"><button id="goX" class="round" type="button" aria-label="סגור"></button></header>
     <div id="chips"><button type="button" data-c="home">בית</button><button type="button" data-c="work">עבודה</button><button type="button" data-c="charge">טעינה</button><button type="button" data-c="park">חניה</button><button type="button" data-c="fuel">דלק</button><button type="button" data-c="food">אוכל</button></div>
     <div id="results" class="list"></div><div id="keys" aria-label="מקלדת"></div></div>
-  <div id="plan" hidden><header><div><h1 id="pName"></h1><p id="pAddr"></p></div><button id="planX" type="button">חזור</button></header>
+  <div id="plan" hidden><header><div><h1 id="pName"></h1><p id="pAddr"></p></div><button id="planX" class="round" type="button" aria-label="חזור"></button></header>
     <div id="ways" class="list"></div><div class="row"><button id="startBtn" type="button" class="main">סע</button><button id="addBtn" type="button" hidden>הוסף כעצירה</button></div>
     <div class="row"><button id="homeBtn" type="button">שמור כבית</button><button id="workBtn" type="button">שמור כעבודה</button></div></div>
 </section>
-<section id="steps" class="panel" aria-label="רשימת הפניות" hidden><header><h1>הדרך ליעד</h1><button id="stepsX" type="button">סגור</button></header><ol id="stepsList"></ol></section>
-<div id="toast" role="status"></div>
-<section id="menu" class="panel" aria-label="תפריט" hidden>
-  <header><h1>Zeekr Self</h1><button id="menuX" type="button">סגור</button></header>
+<section id="steps" class="panel glass" aria-label="רשימת הפניות" hidden><header><h1>הדרך ליעד</h1><button id="stepsX" class="round" type="button" aria-label="סגור"></button></header><ol id="stepsList"></ol></section>
+<div id="toast" class="glass" role="status"></div>
+<section id="menu" class="panel glass" aria-label="תפריט" hidden>
+  <header><h1>Zeekr Self</h1><button id="menuX" class="round" type="button" aria-label="סגור"></button></header>
   <h2>נתונים בזמן אמת</h2>
   <ul id="live"><li><span>מהירות</span><b></b></li><li><span>מזג אוויר</span><b></b></li><li><span>עומס TomTom</span><b></b></li><li><span>כביש</span><b></b></li><li><span>מפה</span><b></b></li></ul>
   <h2>ניווט</h2>
@@ -44,7 +47,7 @@
   <h2>איכות תמונה</h2>
   <div class="seg" data-k="quality"><button type="button" data-v="auto" aria-pressed="true">אוטומטית</button><button type="button" data-v="4">מהירה</button><button type="button" data-v="2">מאוזנת</button><button type="button" data-v="0">מרבית</button></div>
   <p id="rate"></p>
-  <button id="zero" type="button">אפס נתוני נסיעה</button>
+  <p id="src">מפה: <bdi>© OpenStreetMap contributors, OpenFreeMap, © OpenMapTiles</bdi>. ניווט ועומס: <bdi>© TomTom</bdi>. מזג אוויר: <bdi>Open-Meteo, MET Norway</bdi>. רחובות ורמזורים: <bdi>data.gov.il</bdi>.</p>
 </section>
 <script type="module" src="/src/main.js"></script>
 </body>

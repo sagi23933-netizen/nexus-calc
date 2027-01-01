@@ -60,10 +60,11 @@ export class Traffic {
       const extra = n - t; // thin out only where it can't be seen
       if (extra > (t ? 2 : 0)) { const i = this.cars.findIndex((x) => x.dir === dir && (x.s - ego > 360 || x.s - ego < -25)); if (i >= 0) this.cars.splice(i, 1); }
     }
-    const ahead = (me, lane) => {
+    for (const k of this.cars) { road.at(k.s, k.lat, p); k.px = p.x; k.pz = p.z; }
+    const ahead = (me, lane) => { // in a tight bend the inner lane is shorter than the road: what counts is the real distance
       let gap = 1e3, v = 40;
       for (const k of this.cars) if (k !== me && k.dir === me.dir && k.lane === lane) {
-        const d = (k.s - me.s) * me.dir; if (d > 0) { const g = d - (k.type.L + me.type.L) / 2; if (g < gap) { gap = g; v = k.v; } }
+        const d = (k.s - me.s) * me.dir; if (d > 0) { const g = (d < 30 ? Math.min(d, Math.hypot(k.px - me.px, k.pz - me.pz)) : d) - (k.type.L + me.type.L) / 2; if (g < gap) { gap = g; v = k.v; } }
       }
       if (me.dir > 0 && lane === road.taken) { const d = ego - me.s; if (d > 0) { const g = d - 2.4 - me.type.L / 2; if (g < gap) { gap = g; v = egoV; } } }
       return [gap, v];

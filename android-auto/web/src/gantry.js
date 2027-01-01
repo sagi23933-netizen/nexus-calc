@@ -18,7 +18,8 @@ export class Gantry {
       for (const [k, text, x, turn] of [[0, q.exit, q.at, q.side], [1, q.ahead, q.through, 0]]) { const p = s.plates[k]; p.m.visible = !!text; if (!text) continue; p.m.position.set(x, 7.2, 0.18); const key = JSON.stringify([text, turn, q.blue]); if (key === p.key) continue; p.key = key; paint(p.cv, text, turn, q.blue, q.motorways); p.tex.needsUpdate = true; } });
   }
 }
-function paint(cv, t, turn, blue, motorways) {
+/** The plate itself, on a canvas of 640 × 333. */
+export function paint(cv, t, turn, blue, motorways) {
   const c = cv.getContext('2d'), F = (w, px) => { c.font = `${w} ${px}px "Heebo Variable", sans-serif`; }; c.clearRect(0, 0, PX, PY); c.fillStyle = '#fff'; c.beginPath(); c.roundRect(2, 2, PX - 4, PY - 4, 26); c.fill(); c.fillStyle = blue ? '#0d4fa3' : '#0b6b3f'; c.beginPath(); c.roundRect(10, 10, PX - 20, PY - 20, 20); c.fill();
   // The arrow stands on the side the road leaves; words fill the rest.
   const L = turn < 0 ? 128 : 26, R = turn > 0 ? PX - 128 : PX - 26, arrowX = turn > 0 ? PX - 70 : turn < 0 ? 70 : 0; c.strokeStyle = '#fff'; c.lineWidth = 17; c.lineCap = c.lineJoin = 'round'; if (turn) { c.beginPath(); const d = turn * 30; c.moveTo(arrowX - d, 214); c.lineTo(arrowX + d, 116); c.moveTo(arrowX - d * 0.35, 112); c.lineTo(arrowX + d, 116); c.lineTo(arrowX + d * 1.05, 172); c.stroke(); }

@@ -24,13 +24,15 @@ import { Track } from './track.js';
 import { Place } from './place.js';
 import { Line } from './line.js';
 import { Guide } from './guide.js';
+import { Glass } from './glass.js';
+import { Rail } from './rail.js';
 import { incidents } from './tomtom.js';
 import { israelTime, moonPosition, sunPosition } from './sun.js';
 import { angDiff } from './geo.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 
 const host = window.CarHost, query = new URLSearchParams(location.search);
-const world = { speed: 0, show: 0, accel: 0, accelRaw: null, yaw: 0, headDeg: 0, pos: null, here: null, source: null, gx: 0, road: null, key: '', perm: null, traffic: { live: false, current: null, free: 90 }, weather: { code: 1, temp: null, cloud: 0.2, rain: 0, vis: 20000, wind: 2 }, trip: { dist: 0, time: 0, max: 0 } };
+const world = { speed: 0, show: 0, accel: 0, accelRaw: null, yaw: 0, headDeg: 0, pos: null, here: null, source: null, gx: 0, road: null, key: '', perm: null, traffic: { live: false, current: null, free: 90 }, weather: { code: 1, temp: null, cloud: 0.2, rain: 0, vis: 20000, wind: 2 } };
 
 const canvas = document.getElementById('view');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -87,7 +89,7 @@ const post = new Post(renderer), lens = post.u;
 
 const feeds = new Feeds(world), hud = new Hud(), track = new Track(), surface = query.has('surface');
 let voice = true; const say = (t) => { if (voice && host?.speak) host.speak(t); };
-const nav = new Nav(world, { say, note: (t) => drive.toast(t), store }), city = new City(streets, world, nav, document.getElementById('map')), drive = new Drive({ world, nav, city, gov, streets }), insets = drive.insets; city.attach(canvas); world.saved = store.get('pose');
+const nav = new Nav(world, { say, note: (t) => drive.toast(t), store }), city = new City(streets, world, nav, document.getElementById('map')), glass = new Glass(), drive = new Drive({ world, nav, city, gov, streets, glass }), rail = new Rail(glass, document.getElementById('rail'), () => !drive.open && !drive.planning && !city.want), insets = drive.insets; city.attach(canvas); world.saved = store.get('pose');
 const MODES = ['above', 'chase', 'low', 'front', 'top']; let mode = 0, still = 0, brake = 0, yaw = 0, pitch = 0, roll = 0, steer = 0, clock = null, tick = 0;
 const quality = new Quality(host ? 2 : 0, query.has('q') ? +query.get('q') : null, () => resize());
 function resize() {
@@ -106,7 +108,7 @@ window.engine = {
     if (i) { Object.assign(insets, i); for (const k of 'ltrb') document.documentElement.style.setProperty(`--${k}`, `${insets[k]}px`); resize(); }
     if (r.plate !== undefined) hero.setPlate(r.plate); if (r.pos) world.stale = false; Object.assign(world, r); if (key) { drive.replan(); again = true; }
   },
-  camera() { mode = (mode + 1) % MODES.length; }, nav, city, drive, place, gov, signs, work, streets, line: () => line, toast: (t) => drive.toast(t), back: () => drive.back() || menu.back(), resetTrip() { world.trip = { dist: 0, time: 0, max: 0 }; }, setMode(m) { mode = Math.max(0, MODES.indexOf(m)); },
+  camera() { mode = (mode + 1) % MODES.length; }, nav, city, drive, place, gov, signs, glass, rail, work, streets, line: () => line, toast: (t) => drive.toast(t), back: () => drive.back() || menu.back(), setMode(m) { mode = Math.max(0, MODES.indexOf(m)); },
   world, road, traffic, sky, now: null, ready: false, quality,
 };
 let repop = true; const cam = new THREE.Vector3(0, 2.3, 8), tgt = new THREE.Vector3(0, 1, -6), CP = new THREE.Vector3(), CT = new THREE.Vector3(), V0 = new THREE.Vector3(0, 0.9, 0);
@@ -134,7 +136,7 @@ function step(dt, t) {
   const ms = timeNow(), il = israelTime(ms);
   const was = world.show; world.show = damp(world.show, world.speed, 5, dt); if (world.show < 0.12 && world.speed < 0.12) world.show = 0; const v = world.show;
   world.accel = damp(world.accel, world.accelRaw ?? (dt > 0 ? (v - was) / dt : 0), 5, dt); yaw = damp(yaw, v > 1 ? clamp(world.yaw, -0.8, 0.8) : 0, 4, dt); road.liveCurv = v > 2 ? clamp(yaw / v, -1 / 40, 1 / 40) : 0;
-  world.gx = damp(world.gx, (yaw * v) / 9.81, 5, dt); if (v > 0.5) { world.trip.dist += v * dt; world.trip.time += dt; world.trip.max = Math.max(world.trip.max, v); }
+  world.gx = damp(world.gx, (yaw * v) / 9.81, 5, dt);
   if (repop) road.pulled = v < 0.5; else if (v > 1.5) road.pulled = false; // parked: on the shoulder, while the real traffic passes
   follow(dt); const R = world.road; road.configure(line && R?.cc !== undefined ? { lanes: R.lanes, left: R.left, median: R.median, urban: R.urban, shoulder: road.pulled ? 2.8 : R.shoulder } : { lanes: R?.lanes ?? 2, divided: R?.divided ?? true, urban: R?.urban ?? false, shoulder: road.pulled ? 2.8 : undefined }); const tr = world.traffic, known = line && (tr.closed || tr.current != null), flowNow = tr.closed ? 1 : (tr.current ?? tr.free) / 3.6, load = known ? density(tr.closed ? 1 : tr.current, tr.free) : 0;
   const side = nav.view && !nav.view.off && nav.view.dist < 450 ? move(nav.view.next) : null, lane = road.lanes < 2 ? 0 : side && side.icon !== 'straight' && side.icon !== 'pin' ? (side.side === 'left' ? 0 : road.lanes - 1) : v > flowNow + 3 ? 0 : Math.min(1, road.lanes - 1); if (lane !== road.egoLane && (road.egoLane >= road.lanes || ((laneT += dt) > (side ? 1.5 : 5) && traffic.clear(lane)))) { road.egoLane = lane; laneT = 0; } else if (lane === road.egoLane) laneT = 0;
@@ -166,24 +168,25 @@ function step(dt, t) {
   if (city.turn || city.tip) { if (performance.now() - city.touched > 3500) { city.turn = damp(city.turn, 0, 2, dt); city.tip = damp(city.tip, 0, 2, dt); if (Math.abs(city.turn) + Math.abs(city.tip) < 0.01) city.turn = city.tip = 0; } const q = Math.hypot(CP.x, CP.z), a = Math.atan2(CP.x, CP.z) + city.turn, k = clamp(Math.abs(city.turn) * 2 + Math.abs(city.tip)); CP.set(Math.sin(a) * q, Math.max(0.7, CP.y + city.tip * 7), Math.cos(a) * q); CT.lerp(V0, k); }
   if (cut) { cam.copy(CP); tgt.copy(CT); }
   cam.x = damp(cam.x, CP.x, 2.6, dt); cam.y = damp(cam.y, CP.y, 2.6, dt); cam.z = damp(cam.z, CP.z, 2.6, dt); tgt.x = damp(tgt.x, CT.x, 3, dt); tgt.y = damp(tgt.y, CT.y, 3, dt); tgt.z = damp(tgt.z, CT.z, 3, dt); camera.position.copy(cam); const sh = buzz * 0.006; camera.position.x += Math.sin(t * 9.1) * sh; camera.position.y += Math.sin(t * 11.7) * sh; look.copy(tgt); camera.fov = damp(camera.fov, m === 'chase' ? 44 + g * 13 : m === 'above' ? 46 + g * 6 : 44, 2, dt); camera.near = 0.3; camera.far = 1500; camera.updateProjectionMatrix(); camera.lookAt(look); camera.updateMatrixWorld(); const up = performance.now() - city.touched; if (intro === 2 && ((introT += dt) > (v > 3 ? 3.5 : 8) || (introT > 1.6 && warm === 2))) { intro = 0; city.close(); city.near = null; } else if (!intro && city.want && !drive.planning && !document.body.classList.contains('in-go') && up > (v > 2 ? 12000 : 60000)) city.close(); city.update(dt, t, { o: world.here ? (line ? road.place : AT) : null, frame: place.frame, camera, look, exposure: sky.exposure });
-  lens.uT.value = t % 1000; lens.uSpeed.value = m === 'chase' ? smooth(12, 42, v) : 0; lens.uRain.value = clamp(we.rain / 4, 0, 1) * (m === 'chase' ? 1 : 0.6); lens.uGlow.value = lerp(0.05, 0.16, dark); post.threshold = city.covers ? 0.55 / Math.max(sky.exposure, 0.05) : lerp(1.6, 0.9, dark); renderer.toneMappingExposure = sky.exposure; glows.end(glows.h, scene.fog.density); guide.update(dt, t, nav.view, { speed: v, exposure: sky.exposure }); signs.update(dt, t, { line, along, name: world.road?.name, nav, incidents: city.incidents, exposure: sky.exposure, dark }); world.alert = line ? place.alerts?.find((a) => a.d > along + 5 && a.d < along + clamp(v * 22, 200, 700)) ?? null : null; if (world.alert) world.alert.dist = world.alert.d - along; hud.update(dt, world, il, traffic.visible); warn();
-  if ((uiT += dt) > 0.12) { uiT = 0; drive.update(); }
+  lens.uT.value = t % 1000; lens.uSpeed.value = m === 'chase' ? smooth(12, 42, v) : 0; lens.uRain.value = clamp(we.rain / 4, 0, 1) * (m === 'chase' ? 1 : 0.6); lens.uGlow.value = lerp(0.05, 0.16, dark); post.threshold = city.covers ? 0.55 / Math.max(sky.exposure, 0.05) : lerp(1.6, 0.9, dark); renderer.toneMappingExposure = sky.exposure; glows.end(glows.h, scene.fog.density); guide.update(dt, t, nav.view, { speed: v, exposure: sky.exposure, eye: camera.position }); signs.update(dt, t, { line, along, name: world.road?.name, nav, incidents: city.incidents, exposure: sky.exposure, dark }); world.alert = line ? place.alerts?.find((a) => a.d > along + 5 && a.d < along + clamp(v * 22, 200, 700)) ?? null : null; if (world.alert) world.alert.dist = world.alert.d - along; hud.update(world, il, ms); warn();
+  if ((uiT += dt) > 0.12) { uiT = 0; drive.update(); rail.update({ signs: line ? signs.all : null, along, camera, matrix: place.group.matrixWorld, W: innerWidth, H: innerHeight, g: drive.g }); }
+  const gloom = Math.max(dark, smooth(0.2, 0.6, city.b)), night = gloom > (nightly ? 0.4 : 0.5); if (night !== nightly) { nightly = night; document.body.classList.toggle('night', night); } tone = damp(tone, night ? 1 : 0, 5, dt); const sun = sky.sunAt ?? 0; glass.update(dt, { W: innerWidth, H: innerHeight, g: drive.g, dark: tone, sun: sun - head });
 }
-let uiT = 0, warned = null; function warn() { const a = world.alert; if (a?.kind === 'speed_camera' && a.d !== warned && world.show > 4) { warned = a.d; say('מצלמת מהירות לפניכם'); } }
+let uiT = 0, warned = null, nightly = false, tone = 0; function warn() { const a = world.alert; if (a?.kind === 'speed_camera' && a.d !== warned && world.show > 4) { warned = a.d; say('מצלמת מהירות לפניכם'); } }
 let shot = -1, snap = true, laneT = 0, effFlow = 20, wet = 0, lastLat = 0, spin = 0;
 /* While the city covers the street, get everything in the street ready, so that the dive down to the car is smooth. */
 let warm = 0; function prepare() { warm = 1; renderer.setRenderTarget(post.rt); const r = renderer.compileAsync(scene, camera); renderer.setRenderTarget(null); r.catch(() => {}).finally(() => { warm = 2; }); }
 function draw() {
   const q = quality.now, sky2 = city.covers, on = !sky2 && wet > 0.04 && q.mirror > 0; renderer.info.reset(); road.uniforms.uReflOn.value = on ? 1 : 0; tick++; if (!warm && sky2 && (line || world.offroad) && place.settled) prepare();
   if (sky2) { /* nothing of the street is in sight */ } else if (q.cube) { if (faces < 6) renderCube(6); else if (tick % q.cube === 0) renderCube(1); } else hero.u.uLive.value = 0;
-  if (on) renderMirror(); post.render(sky2 ? null : scene, camera, city.shown ? city.scene : null);
+  if (on) renderMirror(); post.render(sky2 ? null : scene, camera, city.shown ? city.scene : null, glass);
 }
 function frame(ms) {
   requestAnimationFrame(frame); if (window.engine.paused || document.hidden) { clock = null; return; } if (quality.skip(ms)) return;
   const t = ms / 1000, raw = clock == null ? 0 : t - clock, dt = clock == null ? 0.016 : Math.min(raw, 0.2); clock = t; step(dt, t); draw(); window.engine.ready = true; quality.measure(raw);
 }
 window.engine.step = (dt, t) => { step(dt, t); }; window.engine.draw = draw; window.engine.info = renderer.info; window.engine.renderer = renderer; window.engine.scene = scene; window.engine.cam = { camera, cam, tgt, look, hero };
-document.fonts.load('700 40px "Heebo Variable"', 'אZ0').catch(() => {}).finally(() => { window.engine.manual = query.has('manual'); resize(); host?.ready(); bar?.remove(); if (!query.has('manual')) requestAnimationFrame(frame); else window.engine.ready = true; });
+document.fonts.load('700 40px "Heebo Variable"', 'אZ0').catch(() => {}).finally(() => { window.engine.manual = query.has('manual'); resize(); host?.ready(); bar?.classList.add('out'); setTimeout(() => bar?.remove(), 1000); if (!query.has('manual')) requestAnimationFrame(frame); else window.engine.ready = true; });
 
 if (query.has('clean') || surface) document.getElementById('dock').hidden = true; // the navigation surface has its own buttons
 const menu = new Menu(window.engine, { feeds, onCamera: (v) => window.engine.setMode(v), onQuality: (v) => quality.hold(v === 'auto' ? null : +v), onVoice: (v) => { voice = v === 'on'; }, onRoute: (k, v) => { nav.opts[k] = v === 'on'; drive.replan(); } });

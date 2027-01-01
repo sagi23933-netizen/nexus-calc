@@ -37,7 +37,11 @@ function foliage(map, u, sway, extra = {}, near = true) {
 export function litWindows(m, u, cells, own = false) {
   m.onBeforeCompile = (sh) => { sh.uniforms.uDark = u.uDark; sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nvarying float vWho; ${own ? 'attribute float aWho;' : ''}`).replace('#include <begin_vertex>', `#include <begin_vertex>\nvWho=${own ? 'aWho' : 'fract(sin(dot(instanceColor.rgb,vec3(91.7,37.3,57.9)))*439.1)'};`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vWho; uniform float uDark;').replace('#include <emissivemap_fragment>', `vec2 wid=floor(vMapUv*${cells.toFixed(1)}+vec2(.5,.5)); float wr=fract(sin(dot(wid,vec2(41.3,289.1))+vWho*71.)*45758.5);
-      totalEmissiveRadiance*=texture2D(emissiveMap,vEmissiveMapUv).rgb*step(.56,wr)*(.35+.65*fract(wr*17.))*uDark;`); };
+      totalEmissiveRadiance*=texture2D(emissiveMap,vEmissiveMapUv).rgb*step(.56,wr)*(.35+.65*fract(wr*17.))*uDark;`);
+    // Window panes are glass: they mirror the sky, each hung a hair askew.
+    if (own) sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec2 wc=abs(fract(vMapUv*${cells.toFixed(1)}+.5)-.5), wi=floor(vMapUv*${cells.toFixed(1)}+.5); float wl=dot(sampledDiffuseColor.rgb,vec3(.2126,.7152,.0722)), pane=step(wc.x,.345)*step(wc.y,.35)*smoothstep(.34,.07,wl), px=max(fwidth(vMapUv.x),fwidth(vMapUv.y))*${cells.toFixed(1)}; pane*=1.-smoothstep(.25,.9,px)*.5;
+      diffuseColor.rgb=mix(diffuseColor.rgb,sampledDiffuseColor.rgb*.5+vec3(.10,.13,.16),pane*.8);`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.07,pane);').replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor=mix(metalnessFactor,.72,pane);').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nnormal=normalize(normal+(vec3(fract(sin(dot(wi,vec2(12.98,78.23))+vWho*31.)*43758.5),fract(sin(dot(wi,vec2(39.34,11.13))+vWho*17.)*24634.6),.5)-.5)*.055*pane);'); };
   m.customProgramCacheKey = () => `win${cells}${own}`; return m;
 }
 /** Everything that grows or stands along the road. `clear(x, z, r)` tells whether a spot next to a real road is empty. */

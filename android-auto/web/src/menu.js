@@ -8,12 +8,12 @@ export class Menu {
   constructor(engine, { onCamera, onQuality, onVoice, onRoute, feeds }) {
     this.e = engine; this.feeds = feeds; this.saved = load(); this.panel = document.getElementById('menu'); this.open = document.getElementById('menuBtn'); this.lines = [...document.querySelectorAll('#live li')].map((li) => li.querySelector('b')); this.rate = document.getElementById('rate');
     this.on = { camera: onCamera, quality: onQuality, voice: onVoice, tolls: (v) => onRoute('tolls', v), motorways: (v) => onRoute('motorways', v) };
-    this.open.addEventListener('click', () => this.show(true)); document.getElementById('menuX').addEventListener('click', () => this.show(false)); document.getElementById('zero').addEventListener('click', () => { engine.resetTrip(); this.show(false); });
+    this.open.addEventListener('click', () => this.show(true)); document.getElementById('menuX').addEventListener('click', () => this.show(false)); [...this.panel.children].forEach((e, i) => e.style.setProperty('--n', Math.min(i, 9)));
     this.panel.addEventListener('click', (ev) => { const b = ev.target.closest('button[data-v]'); if (b) this.pick(b.parentElement.dataset.k, b.dataset.v, true); });
     for (const k of KEPT) if (this.saved[k]) this.pick(k, this.saved[k]);
     addEventListener('keydown', (ev) => { if (ev.key === 'Escape') this.show(false); });
   }
-  show(v) { this.panel.hidden = !v; this.open.hidden = v; document.body.classList.toggle('in-menu', v); if (v) { this.update(); document.getElementById('menuX').focus({ preventScroll: true }); } }
+  show(v) { this.panel.hidden = !v; document.body.classList.toggle('in-menu', v); if (v) { this.update(); requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById('menuX').focus({ preventScroll: true }))); } }
   back() { if (this.panel.hidden) return false; this.show(false); return true; }
   mark(k, v) { for (const b of this.panel.querySelectorAll(`[data-k="${k}"] button`)) b.setAttribute('aria-pressed', String(b.dataset.v === String(v))); }
   pick(k, v, save) {
