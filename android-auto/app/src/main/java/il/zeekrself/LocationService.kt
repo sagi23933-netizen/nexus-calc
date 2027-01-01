@@ -1,4 +1,4 @@
-package il.nexus.drive
+package il.zeekrself
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -15,7 +15,7 @@ class LocationService : Service() {
     override fun onBind(i: Intent?) = null
     override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("drive", "נסיעה", NotificationManager.IMPORTANCE_LOW))
-        val n = Notification.Builder(this, "drive").setSmallIcon(R.drawable.ic_camera).setContentTitle("Nexus Drive פעיל ברכב").setOngoing(true).build()
+        val n = Notification.Builder(this, "drive").setSmallIcon(R.drawable.ic_camera).setContentTitle("Zeekr Self פעיל ברכב").setOngoing(true).build()
         try { if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else startForeground(1, n) } catch (e: Exception) { Log.w("LocationService", "no foreground location: ${e.message}"); stopSelf() }
         return START_NOT_STICKY
     }

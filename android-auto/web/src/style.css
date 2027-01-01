@@ -23,7 +23,8 @@ html,body{height:100%;background:#000;overflow:hidden;font-family:"Heebo Variabl
 .bar i{flex:1;transform:scaleX(0)}#reg{background:#4fd08a;transform-origin:right}#pow{flex:2.4!important;background:#fff;transform-origin:left}
 #trip{font-size:calc(var(--u)*2.4);font-weight:500;margin-top:calc(var(--u)*1.1);direction:rtl;text-align:left}
 #sprint{left:50%;top:24%;transform:translateX(-50%);font-size:calc(var(--u)*6);font-weight:800;opacity:0;transition:opacity .4s;white-space:nowrap}#sprint.on{opacity:1}
-#demo{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:#0c0f14;font-size:14px;align-items:center}
+/* See-through on purpose: an opaque bar makes Chromium cull the wrong edge of the WebGL canvas. */
+#demo{position:fixed;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:8px 18px;padding:10px 16px calc(10px + env(safe-area-inset-bottom));background:rgba(12,15,20,.82);font-size:14px;align-items:center}
 #demo label{display:flex;align-items:center;gap:8px;min-height:36px}#demo input[type=range]{width:104px;accent-color:#ffb02e}
 #demo select,#demo button{font:inherit;color:#fff;background:#232933;border:0;border-radius:6px;padding:0 12px;min-height:36px}#demo button{cursor:pointer}#demo :focus-visible{outline:2px solid #ffb02e;outline-offset:2px}
 .has-demo #hud{bottom:58px}

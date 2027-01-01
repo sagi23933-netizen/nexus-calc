@@ -1,4 +1,4 @@
-# Nexus Drive for Android Auto
+# Zeekr Self for Android Auto
 
 A black Zeekr 7GT driving through a 3D world that follows the real one.
 
@@ -11,13 +11,16 @@ A black Zeekr 7GT driving through a 3D world that follows the real one.
 
 ## Build
 
-    ./gradlew assembleRelease testReleaseUnitTest    # also bundles web/
+    ./gradlew assembleRelease bundleDriveRelease testDriveReleaseUnitTest    # also bundles web/
     cd web && npm test && npm run dev                # engine alone, demo mode
 
 For a release signature add `keystore.properties` (`storeFile`, `storePassword`, `keyAlias`, `keyPassword`); otherwise the debug key is used.
 
 ## In the car
 
-Android Auto hides apps that did not come from Play. In its settings tap *Version* until developer mode opens, then ⋮ > Developer settings > Unknown sources. Some cars still refuse; installing through a Play internal test track avoids that.
+Two builds, because Android Auto treats them differently:
+
+- `drive`: the navigation surface, with real speed. Android Auto lists Car App Library apps in a real car only when installed from a trusted store, so use Play internal app sharing or an internal test track. "Unknown sources" does not cover them.
+- `parked`: a game screen (`CAR_LAUNCHER`, Android 15+) with a simulated drive under the real clock and weather. Android Auto closes it when the car moves.
 
 Credits and licences: `web/public/credits.txt`. Not affiliated with Zeekr; the car is rebuilt from photographs, not from factory data.

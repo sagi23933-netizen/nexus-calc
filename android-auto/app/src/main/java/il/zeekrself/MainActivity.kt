@@ -1,4 +1,4 @@
-package il.nexus.drive
+package il.zeekrself
 
 import android.Manifest
 import android.app.Activity
@@ -28,14 +28,14 @@ class MainActivity : Activity() {
     override fun onCreate(s: Bundle?) {
         super.onCreate(s); settings = Settings(this)
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutDirection = View.LAYOUT_DIRECTION_RTL; setPadding(dp(22), dp(28), dp(22), dp(28)) }
-        col.addView(text("Nexus Drive", 30f, Color.WHITE, true)); col.addView(text("הזיקר שלך בתוך העולם האמיתי: מהירות, עומס, מזג אוויר ושעה.", 16f, SOFT))
+        col.addView(text("Zeekr Self", 30f, Color.WHITE, true)); col.addView(text("הזיקר שלך בתוך העולם האמיתי: מהירות, עומס, מזג אוויר ושעה.", 16f, SOFT))
         col.addView(button("הדגמה על מסך הטלפון", ACCENT) { preview(true) }); col.addView(button("נסיעה חיה לפי GPS", PANEL) { preview(false) })
         grant = button("", PANEL) { requestPermissions(wanted.toTypedArray(), 1) }; col.addView(grant)
         col.addView(text("עומס תנועה חי", 19f, Color.WHITE, true)); col.addView(text("כמות המכוניות נקבעת לפי העומס האמיתי בעזרת מפתח חינמי של TomTom (developer.tomtom.com). בלי מפתח מוצגת הערכה לפי השעה והמהירות שלך.", 15f, SOFT))
         key = field("מפתח TomTom", settings.tomTomKey, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS); col.addView(key)
         col.addView(text("מספר הרכב על הלוחית", 19f, Color.WHITE, true)); plate = field("ריק = לוחית ZEEKR 7GT", settings.plate, InputType.TYPE_CLASS_PHONE); col.addView(plate)
         col.addView(text("להפעלה ברכב", 19f, Color.WHITE, true))
-        col.addView(text("1. בהגדרות Android Auto בטלפון, הקש כמה פעמים על ״גרסה״ עד שנפתחות אפשרויות מפתחים.\n2. בתפריט ⋮ בחר ״הגדרות מפתח״ וסמן ״מקורות לא ידועים״.\n3. חבר את הטלפון לרכב ופתח את Nexus Drive ממסך האפליקציות.", 15f, SOFT))
+        col.addView(text(getString(R.string.car_help), 15f, SOFT))
         col.addView(button("קרדיטים ורישיונות", PANEL) { android.app.AlertDialog.Builder(this).setTitle("קרדיטים").setMessage(assets.open("web/credits.txt").bufferedReader().readText()).setPositiveButton("סגור", null).show() })
         val scroll = ScrollView(this).apply { addView(col) }
         if (Build.VERSION.SDK_INT >= 30) scroll.setOnApplyWindowInsetsListener { v, i -> val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime()); v.setPadding(b.left, b.top, b.right, b.bottom); i }

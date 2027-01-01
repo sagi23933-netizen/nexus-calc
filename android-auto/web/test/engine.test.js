@@ -35,3 +35,8 @@ test('live feeds reach the world, and failures fall back to an estimate', async 
     assert.equal(calls.length, 3, 'one request per source'); down = true; f.tick(t + 400000); await wait(); f.tick(t + 401000); assert.equal(world.traffic.live, false); assert.ok(world.traffic.current > 0);
   } finally { globalThis.fetch = real; }
 });
+test('parked mode takes only the weather from the live feeds', async () => {
+  const calls = [], w = { speed: 0, pos: { ...P }, key: 'K', weather: {} }, real = globalThis.fetch;
+  globalThis.fetch = async (u) => { calls.push(String(u)); return { ok: true, json: async () => ({ current: { weather_code: 61, temperature_2m: 12 } }) }; };
+  try { const f = new Feeds(w, {}); f.weather(Date.now()); await new Promise((r) => setTimeout(r, 20)); f.weather(Date.now()); assert.equal(calls.length, 1); assert.equal(w.weather.temp, 12); w.pos = null; f.weather(Date.now() + 1e7); assert.equal(calls.length, 1); } finally { globalThis.fetch = real; }
+});

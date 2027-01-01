@@ -24,11 +24,15 @@ export class Feeds {
   constructor(world, road) { this.world = world; this.road = road; this.ways = []; this.t = {}; this.busy = {}; this.fail = {}; this.probe = []; }
   #due(k, every, now) { return !this.busy[k] && now - (this.t[k] ?? -1e12) > every * (this.fail[k] ? Math.min(2 ** this.fail[k], 16) : 1) * 1000; }
   async #run(k, now, job) { this.busy[k] = true; this.t[k] = now; try { await job(); this.fail[k] = 0; } catch (e) { this.fail[k] = (this.fail[k] || 0) + 1; console.warn(k, e.message); } finally { this.busy[k] = false; } }
-  tick(now) {
-    const w = this.world, p = w.pos; if (!p) { this.#estimate(now); return; } const moved = (a) => (a ? Math.hypot(...project(p.lat, p.lon, a)) : 1e9);
-    if (moved(this.wAt) > 8000 ? this.#due('weather', 20, now) : this.#due('weather', 600, now)) this.#run('weather', now, async () => {
+  #moved(a) { const p = this.world.pos; return a ? Math.hypot(...project(p.lat, p.lon, a)) : 1e9; }
+  weather(now) {
+    const w = this.world, p = w.pos; if (!p) return;
+    if (this.#moved(this.wAt) > 8000 ? this.#due('weather', 20, now) : this.#due('weather', 600, now)) this.#run('weather', now, async () => {
       const q = new URLSearchParams({ latitude: p.lat.toFixed(2), longitude: p.lon.toFixed(2), current: 'temperature_2m,precipitation,weather_code,cloud_cover,wind_speed_10m,visibility', wind_speed_unit: 'ms', timezone: 'auto' });
       w.weather = parseWeather(await getJson(`https://api.open-meteo.com/v1/forecast?${q}`)); this.wAt = { ...p }; });
+  }
+  tick(now) {
+    const w = this.world, p = w.pos; if (!p) { this.#estimate(now); return; } const moved = (a) => this.#moved(a); this.weather(now);
     const rad = clamp(w.speed * 45, 600, 1700); if (moved(this.rAt) > (this.rad || 0) * 0.5 && this.#due('roads', 8, now)) this.#run('roads', now, async () => {
       const q = `[out:json][timeout:15];way(around:${Math.round(rad)},${p.lat.toFixed(5)},${p.lon.toFixed(5)})[highway~"^(motorway|trunk|primary|secondary|tertiary${rad < 900 ? '|unclassified|residential|living_street' : ''})(_link)?$"];out tags geom qt;`;
       this.ways = parseWays(await getJson(OVERPASS[(this.fail.roads || 0) % 2], { method: 'POST', body: new URLSearchParams({ data: q }) })); this.rAt = { ...p }; this.rad = rad; });

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" tools:node="remove" />
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" tools:node="remove" />
+    <uses-permission android:name="com.google.android.gms.permission.CAR_SPEED" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" tools:node="remove" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" tools:node="remove" />
+    <application android:appCategory="game">
+        <meta-data android:name="com.google.android.gms.car.application" tools:node="remove" />
+        <meta-data android:name="androidx.car.app.minCarApiLevel" tools:node="remove" />
+        <service android:name=".DriveCarService" tools:node="remove" />
+        <service android:name=".LocationService" tools:node="remove" />
+        <service android:name="androidx.car.app.CarAppMetadataHolderService" tools:node="remove" tools:ignore="Instantiatable" />
+        <activity android:name="androidx.car.app.CarAppPermissionActivity" tools:node="remove" />
+        <receiver android:name="androidx.car.app.notification.CarAppNotificationBroadcastReceiver" tools:node="remove" />
+        <activity android:name=".ParkActivity" android:exported="true" android:resizeableActivity="true" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|navigation|touchscreen|uiMode" android:theme="@style/Theme.Self.Full">
+            <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.CAR_LAUNCHER" /></intent-filter>
+        </activity>
+    </application>
+</manifest>

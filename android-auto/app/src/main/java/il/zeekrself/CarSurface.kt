@@ -1,4 +1,4 @@
-package il.nexus.drive
+package il.zeekrself
 
 import android.app.Presentation
 import android.graphics.Rect
@@ -28,10 +28,10 @@ class CarSurface(private val car: CarContext) : SurfaceCallback {
         val surface = c.surface ?: return
         release(); width = c.width; height = c.height
         try {
-            val d = car.getSystemService(DisplayManager::class.java).createVirtualDisplay("NexusDrive", c.width, c.height, c.dpi, surface, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION)
+            val d = car.getSystemService(DisplayManager::class.java).createVirtualDisplay("ZeekrSelf", c.width, c.height, c.dpi, surface, DisplayManager.VIRTUAL_DISPLAY_FLAG_OWN_CONTENT_ONLY or DisplayManager.VIRTUAL_DISPLAY_FLAG_PRESENTATION)
             display = d
             window = object : Presentation(car, d.display) {
-                override fun onCreate(s: Bundle?) { super.onCreate(s); getWindow()?.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED); engine = EngineView(context, false).also { setContentView(it) } }
+                override fun onCreate(s: Bundle?) { super.onCreate(s); getWindow()?.addFlags(WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED); engine = EngineView(context, "").also { setContentView(it) } }
             }.also { it.show() }
             engine?.configure(Settings(car)); area?.let { engine?.setVisibleArea(it, width, height) }
             telemetry = Telemetry(car) { engine?.push(it) }.also { it.start() }

@@ -12,14 +12,14 @@ import { buildHero, HERO } from './hero.js';
 import { Traffic, density } from './traffic.js';
 import { Glows, Rain, Sky } from './sky.js';
 import { Scenery } from './scenery.js';
-import { Feeds } from './feeds.js';
+import { Feeds, typicalDemand } from './feeds.js';
 import { Hud } from './hud.js';
 import { Demo } from './demo.js';
 import { loadAssets } from './assets.js';
 import { israelTime, moonPosition, sunPosition } from './sun.js';
 import { clamp, damp, lerp, smooth } from './util.js';
 
-const host = window.NexusHost, query = new URLSearchParams(location.search);
+const host = window.CarHost, query = new URLSearchParams(location.search);
 const world = { speed: 0, show: 0, accel: 0, accelRaw: null, yaw: 0, headDeg: 0, pos: null, source: null, gx: 0, road: null, ahead: null, key: '', demo: !host || query.has('demo'), traffic: { live: false, current: 80, free: 90, demand: 0.4 }, weather: { code: 1, temp: null, cloud: 0.2, rain: 0, vis: 20000, wind: 2 }, trip: { dist: 0, time: 0, max: 0 } };
 
 const canvas = document.getElementById('view');
@@ -74,7 +74,7 @@ function resize() {
 addEventListener('resize', resize);
 
 /* Called by the Android host, and by the preview controls. */
-window.nexus = {
+window.engine = {
   push(d) { const { insets: i, ...r } = d; if (i) { Object.assign(insets, i); for (const k of 'ltrb') document.documentElement.style.setProperty(`--${k}`, `${insets[k]}px`); resize(); } if (r.plate !== undefined) hero.setPlate(r.plate); if (r.demo !== undefined && r.demo !== world.demo) { world.road = null; road.clearGeometry(); repop = true; } Object.assign(world, r); },
   camera() { mode = (mode + 1) % MODES.length; }, resetTrip() { world.trip = { dist: 0, time: 0, max: 0 }; }, setMode(m) { mode = Math.max(0, MODES.indexOf(m)); },
   demo: demo.o, world, road, traffic, sky, now: null, ready: false, get level() { return level; },
@@ -82,10 +82,10 @@ window.nexus = {
 let repop = true; const cam = new THREE.Vector3(0, 2.3, 8), tgt = new THREE.Vector3(0, 1, -6), CP = new THREE.Vector3(), CT = new THREE.Vector3();
 
 function timeNow() {
-  if (window.nexus.now) return window.nexus.now; const n = Date.now(); if (!world.demo || demo.o.hour == null) return n; return n + (demo.o.hour - israelTime(n).hour) * 3600e3;
+  if (window.engine.now) return window.engine.now; const n = Date.now(); if (!world.demo || demo.o.hour == null) return n; return n + (demo.o.hour - israelTime(n).hour) * 3600e3;
 }
 function step(dt, t) {
-  const ms = timeNow(), il = israelTime(ms); if (world.demo) demo.step(dt, world, road); else feeds.tick(Date.now());
+  const ms = timeNow(), il = israelTime(ms); if (world.demo) { demo.step(dt, world, road); if (demo.o.code == null) feeds.weather(Date.now()); } else feeds.tick(Date.now());
   const was = world.show; world.show = damp(world.show, world.speed, 5, dt); if (world.show < 0.12 && world.speed < 0.12) world.show = 0; const v = world.show;
   world.accel = damp(world.accel, world.accelRaw ?? (dt > 0 ? (v - was) / dt : 0), 5, dt); yaw = damp(yaw, v > 1 ? clamp(world.yaw, -0.8, 0.8) : 0, 4, dt); road.liveCurv = v > 2 ? clamp(yaw / v, -1 / 40, 1 / 40) : 0;
   world.gx = damp(world.gx, (yaw * v) / 9.81, 5, dt); if (v > 0.5) { world.trip.dist += v * dt; world.trip.time += dt; world.trip.max = Math.max(world.trip.max, v); }
@@ -118,14 +118,16 @@ function step(dt, t) {
 let snap = true, laneT = 0, effFlow = 20, wet = 0, lastLat = 0, spin = 0;
 function draw() { renderer.info.reset(); const on = wet > 0.04 && level < 4; road.uniforms.uReflOn.value = on ? 1 : 0; if (level < 3) renderCube(faces ? 1 : 6); else hero.u.uLive.value = 0; if (on) renderMirror(); composer.render(); }
 function frame(ms) {
-  requestAnimationFrame(frame); if (window.nexus.paused) return; const t = ms / 1000, dt = clock == null ? 0.016 : Math.min(t - clock, 0.1), raw = clock == null ? 0 : t - clock; clock = t; step(dt, t); draw(); window.nexus.ready = true;
+  requestAnimationFrame(frame); if (window.engine.paused) return; const t = ms / 1000, dt = clock == null ? 0.016 : Math.min(t - clock, 0.1), raw = clock == null ? 0 : t - clock; clock = t; step(dt, t); draw(); window.engine.ready = true;
   // Hold a steady frame rate: step the resolution down when the phone falls behind.
-  frames++; fpsT += raw; if (fpsT > 3) { const fps = frames / fpsT; window.nexus.fps = fps; slow = fps < 26 ? slow + 1 : 0; if (slow >= 2 && level < LEVELS.length - 1 && world.fixed == null) { level++; slow = 0; traffic.reach = 48 - level * 8; scenery.reach = 62 - level * 11; resize(); } frames = fpsT = 0; }
+  frames++; fpsT += raw; if (fpsT > 3) { const fps = frames / fpsT; window.engine.fps = fps; slow = fps < 26 ? slow + 1 : 0; if (slow >= 2 && level < LEVELS.length - 1 && world.fixed == null) { level++; slow = 0; traffic.reach = 48 - level * 8; scenery.reach = 62 - level * 11; resize(); } frames = fpsT = 0; }
 }
-window.nexus.step = (dt, t) => { step(dt, t); }; window.nexus.draw = draw; window.nexus.info = renderer.info; window.nexus.cam = { camera, cam, tgt, look, hero };
-document.fonts.load('700 40px "Heebo Variable"', 'אZ0').catch(() => {}).finally(() => { scenery.key = null; resize(); host?.ready(); bar?.remove(); if (!query.has('manual')) requestAnimationFrame(frame); else window.nexus.ready = true; });
+window.engine.step = (dt, t) => { step(dt, t); }; window.engine.draw = draw; window.engine.info = renderer.info; window.engine.cam = { camera, cam, tgt, look, hero };
+document.fonts.load('700 40px "Heebo Variable"', 'אZ0').catch(() => {}).finally(() => { scenery.key = null; resize(); host?.ready(); bar?.remove(); if (!query.has('manual')) requestAnimationFrame(frame); else window.engine.ready = true; });
 
 /* Preview controls: only in demo mode, never on the car screen. */
 const ui = document.getElementById('demo'); ui.hidden = !world.demo || query.has('clean'); document.body.classList.toggle('has-demo', !ui.hidden);
-ui.addEventListener('input', (e) => { const k = e.target.name, v = e.target.value; demo.o[k] = k === 'scene' ? v : k === 'hour' ? (+v) : +v; if (k === 'scene') { demo.curv = false; repop = true; } });
-document.getElementById('cam').addEventListener('click', () => window.nexus.camera());
+// Parked in the real car: a simulated drive under the real clock, weather and usual traffic for the hour.
+if (query.has('park')) { const f = ui.elements, n = israelTime(Date.now()); demo.o.code = null; f.code.options[0].hidden = false; f.code.value = 'real'; f.hour.value = n.hour; f.load.value = demo.o.load = typicalDemand(n) * 0.8; }
+ui.addEventListener('input', (e) => { const k = e.target.name, v = e.target.value; demo.o[k] = k === 'scene' ? v : v === 'real' ? null : k === 'hour' ? (+v) : +v; if (k === 'scene') { demo.curv = false; repop = true; } });
+document.getElementById('cam').addEventListener('click', () => window.engine.camera());

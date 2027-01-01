@@ -9,6 +9,7 @@ export class Demo {
     const k = road.curvature(Math.round(road.s / 5)); w.yaw = k * this.v; this.head += (w.yaw * dt * 180) / Math.PI; w.headDeg = this.head; w.source = 'demo';
     w.road = o.scene === 'city' ? { name: 'דרך מנחם בגין', ref: '', cls: 'primary', limit: 50, free, lanes: 2, divided: true, urban: true } : { name: 'נתיבי איילון', ref: '20', cls: 'motorway', limit: 90, free, lanes: 3, divided: true, urban: false };
     w.traffic = { live: false, current: clamp(cur, 3, free), free, demand: 0.2 + o.load * 0.5 };
+    if (o.code == null) return; // real weather comes from the feeds
     const C = { 0: [0.08, 0, 30000], 2: [0.45, 0, 25000], 3: [0.95, 0, 14000], 45: [0.8, 0, 260], 61: [0.96, 3, 7000], 95: [1, 7, 4000] }[o.code]; w.weather = { code: o.code, temp: 19, cloud: C[0], rain: C[1], vis: C[2], wind: 3, thunder: o.code === 95 };
   }
 }

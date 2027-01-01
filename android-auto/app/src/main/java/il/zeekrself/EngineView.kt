@@ -1,4 +1,4 @@
-package il.nexus.drive
+package il.zeekrself
 
 import android.annotation.SuppressLint
 import android.content.Context
@@ -19,7 +19,7 @@ import org.json.JSONObject
 
 /** The 3D world. Runs from the app's own assets; only live data comes from the network. */
 @SuppressLint("SetJavaScriptEnabled", "ViewConstructor")
-class EngineView(context: Context, private val demo: Boolean) : FrameLayout(context) {
+class EngineView(context: Context, private val mode: String) : FrameLayout(context) {
     private var web: WebView? = null
     private var ready = false
     private var crashes = 0
@@ -34,7 +34,7 @@ class EngineView(context: Context, private val demo: Boolean) : FrameLayout(cont
             w.setBackgroundColor(Color.BLACK)
             w.settings.javaScriptEnabled = true; w.settings.allowFileAccess = false; w.settings.allowContentAccess = false; w.settings.mediaPlaybackRequiresUserGesture = true
             w.isVerticalScrollBarEnabled = false; w.isHorizontalScrollBarEnabled = false; w.overScrollMode = OVER_SCROLL_NEVER
-            w.addJavascriptInterface(Host(), "NexusHost")
+            w.addJavascriptInterface(Host(), "CarHost")
             w.webChromeClient = object : WebChromeClient() { override fun onConsoleMessage(m: ConsoleMessage): Boolean { if (m.messageLevel() >= ConsoleMessage.MessageLevel.WARNING) Log.w("Engine", "${m.message()} @${m.lineNumber()}"); return true } }
             w.webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest) = loader.shouldInterceptRequest(r.url)
@@ -42,22 +42,22 @@ class EngineView(context: Context, private val demo: Boolean) : FrameLayout(cont
                 override fun onRenderProcessGone(v: WebView, d: RenderProcessGoneDetail): Boolean { removeView(v); v.destroy(); web = null; ready = false; if (++crashes <= 3) postDelayed({ create() }, 800); return true }
             }
             addView(w, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-            w.loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/web/index.html${if (demo) "?demo" else ""}")
+            w.loadUrl("https://${WebViewAssetLoader.DEFAULT_DOMAIN}/assets/web/index.html$mode")
         }
     }
-    private inner class Host { @JavascriptInterface fun ready() { post { ready = true; run("nexus.push($sticky)") } } }
+    private inner class Host { @JavascriptInterface fun ready() { post { ready = true; run("engine.push($sticky)") } } }
 
     private fun run(js: String) { if (ready) web?.evaluateJavascript(js, null) }
-    fun push(j: JSONObject) = run("nexus.push($j)")
-    fun configure(s: Settings) { sticky.put("key", s.tomTomKey).put("plate", s.plate); run("nexus.push($sticky)") }
+    fun push(j: JSONObject) = run("engine.push($j)")
+    fun configure(s: Settings) { sticky.put("key", s.tomTomKey).put("plate", s.plate); run("engine.push($sticky)") }
     /** Area not covered by the host's buttons, in surface pixels. */
     fun setVisibleArea(r: Rect, width: Int, height: Int) {
         val k = resources.displayMetrics.density
         sticky.put("insets", JSONObject().put("l", (r.left / k).toDouble()).put("t", (r.top / k).toDouble()).put("r", ((width - r.right) / k).toDouble()).put("b", ((height - r.bottom) / k).toDouble()))
-        run("nexus.push($sticky)")
+        run("engine.push($sticky)")
     }
-    fun nextCamera() = run("nexus.camera()")
-    fun resetTrip() = run("nexus.resetTrip()")
+    fun nextCamera() = run("engine.camera()")
+    fun resetTrip() = run("engine.resetTrip()")
     fun pause() { web?.onPause() }
     fun resume() { web?.onResume() }
     fun destroy() { ready = false; removeAllViews(); web?.destroy(); web = null }
