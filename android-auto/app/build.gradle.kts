@@ -8,7 +8,7 @@ val keys = Properties().apply { rootProject.file("keystore.properties").takeIf {
 android {
     namespace = "il.zeekrself"
     compileSdk = 36
-    defaultConfig { applicationId = "il.zeekrself"; minSdk = 26; targetSdk = 36; versionCode = 6; versionName = "1.5" }
+    defaultConfig { applicationId = "il.zeekrself"; minSdk = 26; targetSdk = 36; versionCode = 7; versionName = "1.6" }
     // drive: on the navigation surface while driving; Android Auto accepts it only from Google Play.
     // parked: an ordinary game screen for Android 15+, shown by Android Auto only while the car stands still.
     flavorDimensions += "mode"
@@ -16,6 +16,7 @@ android {
     signingConfigs { if (!keys.isEmpty) create("release") { storeFile = rootProject.file(keys.getProperty("storeFile")); storePassword = keys.getProperty("storePassword"); keyAlias = keys.getProperty("keyAlias"); keyPassword = keys.getProperty("keyPassword") } }
     buildTypes { release { isMinifyEnabled = false; signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug") } }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    testOptions { unitTests.isIncludeAndroidResources = true; unitTests.all { t -> System.getenv("ROBOLECTRIC_REPO")?.let { t.systemProperty("robolectric.dependency.repo.url", it) } } }
     androidResources { noCompress += listOf("glb", "jpg", "webp", "woff2") }
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
@@ -26,6 +27,9 @@ dependencies {
     implementation("androidx.webkit:webkit:1.14.0")
     implementation("androidx.core:core-ktx:1.16.0")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("androidx.car.app:app-testing:1.8.0")
+    testImplementation("androidx.test:core:1.6.1")
+    testImplementation("org.robolectric:robolectric:4.16")
 }
 
 // The 3D engine is a small web project; bundle it into the assets before packaging.

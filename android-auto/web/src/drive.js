@@ -68,7 +68,7 @@ export class Drive {
   back() { if (!$('steps').hidden) { $('steps').hidden = true; return true; } if ($('go').hidden) return false; if (this.face !== 'plan') this.closeGo(); else $('planX').click(); return true; }
   /** The two faces of the destination panel: the search, and the way there on its back. */
   #face(k) { const go = () => { $('find').hidden = k !== 'find'; $('plan').hidden = k !== 'plan'; }; if (this.face === k) { go(); return; } this.face = k; if ($('go').hidden) go(); else this.p.go.flip(go, 'ry'); }
-  #memory() { const r = store.get('recent') ?? []; this.#show(r, r.length ? '' : this.w.key ? 'כתבו כתובת או שם מקום. אפשר גם ללחוץ לחיצה ארוכה על המפה.' : 'צריך להכניס מפתח TomTom באפליקציה בטלפון.'); }
+  #memory() { const r = store.get('recent') ?? []; this.#show(r, r.length ? '' : this.w.key ? document.body.classList.contains('car') ? 'כתבו כתובת או שם מקום.' : 'כתבו כתובת או שם מקום. אפשר גם ללחוץ לחיצה ארוכה על המפה.' : 'צריך להכניס מפתח TomTom באפליקציה בטלפון.'); }
   /** Streets from the official list appear at once; the exact places with their distance follow from TomTom. */
   #typed(now = false) {
     clearTimeout(this.wait); const t = this.text.trim(), n = ++this.seq, key = this.w.key; $('chips').hidden = t.length > 0; if (t.length < 2) { this.#memory(); return; } const known = () => this.gov.suggest(t, this.#towns()), need = 'לחיפוש צריך להכניס מפתח TomTom באפליקציה בטלפון.'; let got = null;

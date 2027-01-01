@@ -47,11 +47,14 @@ export class City {
     return { x: h.x + u0 * c + f0 * s, y: h.y - u0 * s + f0 * c, D: D * 1.04, psi };
   }
   zoomBy(k) { this.touched = performance.now(); if (!this.want) { if (k > 1.08) this.open('follow'); return; } this.D = clamp(this.D * k, 110, 9e5); this.near = this.D; if (this.mode === 'fit') this.mode = 'free'; if (this.D < 150 && k < 1) { this.close(); this.D = 400; } }
+  /** Move the city, or look around the car, by this many points. */
+  drag(dx, dy) {
+    this.touched = performance.now(); if (this.want) { this.mode = 'free'; const m = (2 * this.D * TV) / this.H, u = -dx * m, f = (dy * m) / SP, s = Math.sin(this.psi), c = Math.cos(this.psi); this.x += u * c + f * s; this.y += -u * s + f * c; } else { this.turn = clamp(this.turn - dx * 0.008, -Math.PI, Math.PI); this.tip = clamp(this.tip + dy * 0.004, -0.5, 1); }
+  }
   /** Fingers on the glass: pinch to climb and dive, drag to move the city or to look around the car, hold to choose a place. */
   attach(e) {
     const P = new Map(), at = (ev) => [ev.clientX, ev.clientY]; let hold = null, gap = 0, far = 0; e.addEventListener('pointerdown', (ev) => { e.setPointerCapture?.(ev.pointerId); P.set(ev.pointerId, at(ev)); gap = 0; far = 0; clearTimeout(hold); if (P.size === 1 && this.covers) { const a = at(ev); hold = setTimeout(() => { if (far < 9 && P.size === 1) { const p = this.pick(...a); if (p) this.onPin?.(p); } }, 600); } });
-    e.addEventListener('pointermove', (ev) => { const was = P.get(ev.pointerId); if (!was) return; const now = at(ev), dx = now[0] - was[0], dy = now[1] - was[1]; P.set(ev.pointerId, now); far += Math.hypot(dx, dy); if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap && d > 10) this.zoomBy(gap / d); gap = d; return; } if (far < 9 || P.size > 1) return; this.touched = performance.now();
-      if (this.want) { this.mode = 'free'; const m = (2 * this.D * TV) / this.H, u = -dx * m, f = (dy * m) / SP, s = Math.sin(this.psi), c = Math.cos(this.psi); this.x += u * c + f * s; this.y += -u * s + f * c; } else { this.turn = clamp(this.turn - dx * 0.008, -Math.PI, Math.PI); this.tip = clamp(this.tip + dy * 0.004, -0.5, 1); } });
+    e.addEventListener('pointermove', (ev) => { const was = P.get(ev.pointerId); if (!was) return; const now = at(ev), dx = now[0] - was[0], dy = now[1] - was[1]; P.set(ev.pointerId, now); far += Math.hypot(dx, dy); if (P.size === 2) { const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (gap && d > 10) this.zoomBy(gap / d); gap = d; return; } if (far < 9 || P.size > 1) return; this.drag(dx, dy); });
     const up = (ev) => { P.delete(ev.pointerId); gap = 0; clearTimeout(hold); }; for (const k of ['pointerup', 'pointercancel']) e.addEventListener(k, up); e.addEventListener('wheel', (ev) => { ev.preventDefault(); this.zoomBy(Math.exp(ev.deltaY / 400)); }, { passive: false });
   }
   /** The position under a point of the screen. */

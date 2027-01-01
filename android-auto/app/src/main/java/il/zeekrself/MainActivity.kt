@@ -36,6 +36,7 @@ class MainActivity : Activity() {
         col.addView(text("מספר הרכב על הלוחית", 19f, Color.WHITE, true)); plate = field("ריק = לוחית ZEEKR 7GT", settings.plate, InputType.TYPE_CLASS_PHONE); col.addView(plate)
         col.addView(text("להפעלה ברכב", 19f, Color.WHITE, true))
         col.addView(text(getString(R.string.car_help), 15f, SOFT))
+        if (packageName == "il.zeekrself" && !fromStore()) col.addView(text("לפי הרישום בטלפון, האפליקציה הותקנה מקובץ רגיל, ולכן Android Auto לא יציג אותה ברכב.", 15f, ACCENT))
         col.addView(button("קרדיטים ורישיונות", PANEL) { android.app.AlertDialog.Builder(this).setTitle("קרדיטים").setMessage(assets.open("web/credits.txt").bufferedReader().readText()).setPositiveButton("סגור", null).show() })
         val scroll = ScrollView(this).apply { addView(col) }
         if (Build.VERSION.SDK_INT >= 30) scroll.setOnApplyWindowInsetsListener { v, i -> val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime()); v.setPadding(b.left, b.top, b.right, b.bottom); i }
@@ -46,6 +47,8 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(c: Int, p: Array<out String>, r: IntArray) { super.onRequestPermissionsResult(c, p, r); refresh() }
 
     private fun refresh() { val ok = checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED; grant.text = if (ok) "הרשאת מיקום פעילה ✓" else "אשר מיקום ונתוני רכב" }
+    /** Android Auto lists a navigation app only when the phone has the store on record as its installer. */
+    private fun fromStore() = try { (if (Build.VERSION.SDK_INT >= 30) packageManager.getInstallSourceInfo(packageName).installingPackageName else @Suppress("DEPRECATION") packageManager.getInstallerPackageName(packageName)) == "com.android.vending" } catch (_: Exception) { true }
     private fun save() { settings.tomTomKey = key.text.toString(); settings.plate = plate.text.toString() }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()

@@ -7,6 +7,7 @@ import { skyKind, skyPicture, trouble } from '../src/hud.js';
 import { swing } from '../src/guide.js';
 import { hubs } from '../src/fleet.js';
 import { seenSpin } from '../src/util.js';
+import { Hands, trip } from '../src/car.js';
 
 test('signs: nearest first, gone once passed, never more than fit, the one on screen stays', () => {
   const S = [{ id: 'a', kind: 'crossing', d: 150 }, { id: 'b', kind: 'crossing', d: 180 }, { id: 'c', kind: 'speed_camera', d: 420 }, { id: 'd', kind: 'limit50', d: 120 }, { id: 'e', kind: 'board', d: 500 }, { id: 'f', kind: 'nothing known', d: 110 }], ids = (l) => l.map((s) => s.id).join('');
@@ -29,4 +30,12 @@ test('a wheel is never drawn turning so fast that it seems to run backwards', ()
 test('a turn is shown to the side it goes, and going straight on is not a turn', () => {
   const q = (code, turned, more = {}) => swing({ code, ...more }, turned); assert.equal(q('TURN_RIGHT', 1.57).side, 1); assert.equal(q('TURN_LEFT', -1.57).side, -1); assert.equal(q('MAKE_UTURN', 0.1).side, -1); assert.equal(q('STRAIGHT', 0.02), null); assert.equal(q('ARRIVE', 0), null);
   assert.equal(q('ROUNDABOUT_LEFT', 0, { angle: -90, rb: 3 }).side, -1); assert.equal(q('ROUNDABOUT_CROSS', 0, { angle: 5, rb: 2 }), null); for (const a of [0.3, 1, 1.6, 3]) { const s = q('TURN_RIGHT', a); assert.ok(s.angle >= 0.8 && s.angle <= 1.2); }
+});
+test('the car hears the next turn in plain figures', () => {
+  const v = { next: { code: 'TURN_LEFT', street: '', sign: '', roads: ['4'] }, dist: 500, left: 10000, time: 1000, eta: 1.8e12 }; const t = trip(v, { name: 'בית' }, 'דרך נמיר');
+  assert.deepEqual([t.icon, t.side, t.exit, t.d, t.t, t.left, t.street, t.to, t.off], ['turn', 'left', 0, 500, 50, 10000, 'כביש 4', 'בית', false]); assert.equal(trip(null, { name: 'x' }), null); assert.equal(trip(v, null), null);
+  assert.equal(trip({ ...v, next: { code: 'ROUNDABOUT_LEFT', street: 'א', roads: [], rb: 3 } }, { addr: 'כתובת' }).exit, 3); assert.ok(!/NaN|null/.test(JSON.stringify(trip({ ...v, left: 0, dist: 0, time: 0 }, { name: 'x' }))));
+});
+test('letters are locked while the car rolls and free again soon after it stands', () => {
+  const h = new Hands(); assert.equal(h.update(0, 0.5), false); assert.equal(h.update(0.9, 0.5), false, 'GPS noise at a light'); assert.equal(h.update(8, 0.5), true); assert.equal(h.update(0, 0.5), true); for (let i = 0; i < 3; i++) h.update(0, 0.5); assert.equal(h.update(0, 0.5), false); assert.equal(h.update(8, 0.5), true); for (let i = 0; i < 20; i++) h.update(1, 0.5); assert.equal(h.busy, true, 'creeping is not standing');
 });

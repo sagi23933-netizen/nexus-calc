@@ -25,7 +25,7 @@ For a release signature add `keystore.properties` (`storeFile`, `storePassword`,
 
 Two builds, because Android Auto treats them differently:
 
-- `drive`: the navigation surface, with real speed. Android Auto lists Car App Library apps in a real car only when installed from a trusted store, so use Play internal app sharing or an internal test track. "Unknown sources" does not cover them.
-- `parked`: a game screen (`CAR_LAUNCHER`, Android 15+) for the car's screen while it stands still. Android Auto closes it when the car moves; on the phone the same app keeps working while driving.
+- `drive`: the navigation surface, with real speed. Touches on the car's screen reach the buttons in the picture, the next turn goes to the car's own displays, guidance goes on while another app is open, and letters are typed only while the car stands. Android Auto lists Car App Library apps in a real car only when the phone has Google Play on record as their installer; "Unknown sources" does not cover them. Google's own way is internal app sharing or an internal test track.
+- `parked`: a game screen (`CAR_LAUNCHER`, Android 15+) for the car's screen while it stands still. Android Auto blocks it whenever the car is not in P; on the phone the same app keeps working while driving.
 
 Credits and licences: `web/public/credits.txt`. Not affiliated with Zeekr; the car is rebuilt from photographs, not from factory data.

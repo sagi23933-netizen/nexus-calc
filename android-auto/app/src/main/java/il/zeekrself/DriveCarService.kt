@@ -28,9 +28,11 @@ class DriveCarService : CarAppService() {
 
     override fun onCreateSession() = object : Session() {
         override fun onCreateScreen(intent: Intent): Screen {
-            val surface = CarSurface(carContext).also { it.attach() }
+            lateinit var trip: CarTrip
+            val surface = CarSurface(carContext) { trip.update(it) }
+            trip = CarTrip(carContext) { surface.endTrip() }; surface.attach()
             lifecycle.addObserver(object : DefaultLifecycleObserver {
-                override fun onDestroy(owner: LifecycleOwner) { surface.release(); LocationService.stop(carContext) }
+                override fun onDestroy(owner: LifecycleOwner) { trip.end(); surface.release(); LocationService.stop(carContext) }
             })
             return DriveScreen(carContext, surface)
         }
@@ -46,6 +48,7 @@ class DriveScreen(car: CarContext, private val surface: CarSurface) : Screen(car
     }
     override fun onGetTemplate(): Template {
         fun button(icon: Int, run: () -> Unit) = Action.Builder().setIcon(CarIcon.Builder(IconCompat.createWithResource(carContext, icon)).build()).setOnClickListener(run).build()
-        return NavigationTemplate.Builder().setActionStrip(ActionStrip.Builder().addAction(button(R.drawable.ic_camera) { surface.nextCamera() }).build()).build()
+        // Without the pan action the car keeps every touch to itself, and the buttons in the picture would be dead.
+        return NavigationTemplate.Builder().setActionStrip(ActionStrip.Builder().addAction(button(R.drawable.ic_camera) { surface.nextCamera() }).build()).setMapActionStrip(ActionStrip.Builder().addAction(Action.PAN).build()).build()
     }
 }

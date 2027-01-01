@@ -4,7 +4,10 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.SystemClock
 import android.util.Log
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
@@ -25,6 +28,8 @@ class EngineView(context: Context, private val mode: String = "") : FrameLayout(
     private var crashes = 0
     private var voice: Voice? = null
     private var told = false
+    /** Hears the next turn and the arrival on every change, and null when nothing is guided any more. */
+    var onTrip: ((JSONObject?) -> Unit)? = null
     private val sticky = JSONObject() // settings that a restarted engine needs again
 
     init { setBackgroundColor(Color.BLACK); create() }
@@ -49,6 +54,7 @@ class EngineView(context: Context, private val mode: String = "") : FrameLayout(
     }
     private inner class Host {
         @JavascriptInterface fun ready() { post { ready = true; run("engine.push($sticky)") } }
+        @JavascriptInterface fun trip(json: String) { post { onTrip?.invoke(if (json.isEmpty()) null else JSONObject(json)) } }
         @JavascriptInterface fun speak(text: String) { post { if (web != null) (voice ?: Voice(context) { mute() }.also { voice = it }).say(text.take(300)) } }
     }
     private fun mute() { if (!told) { told = true; run("engine.toast('אין קול בעברית בטלפון. אפשר להתקין אותו בהגדרות, המרת טקסט לדיבור')") } }
@@ -56,12 +62,20 @@ class EngineView(context: Context, private val mode: String = "") : FrameLayout(
     private fun run(js: String) { if (ready) web?.evaluateJavascript(js, null) }
     fun push(j: JSONObject) = run("engine.push($j)")
     fun configure(s: Settings) { sticky.put("key", s.tomTomKey).put("plate", s.plate); run("engine.push($sticky)") }
-    /** Area not covered by the host's buttons, in surface pixels. */
-    fun setVisibleArea(r: Rect, width: Int, height: Int) {
-        val k = resources.displayMetrics.density
-        sticky.put("insets", JSONObject().put("l", (r.left / k).toDouble()).put("t", (r.top / k).toDouble()).put("r", ((width - r.right) / k).toDouble()).put("b", ((height - r.bottom) / k).toDouble()))
+    /** [free]: what the host never covers for long, in surface pixels; [now]: what is free at this moment, while its buttons show. */
+    fun setVisibleArea(free: Rect, now: Rect, width: Int, height: Int) {
+        val k = resources.displayMetrics.density; fun box(l: Int, t: Int, r: Int, b: Int) = JSONObject().put("l", (l / k).toDouble()).put("t", (t / k).toDouble()).put("r", (r / k).toDouble()).put("b", (b / k).toDouble())
+        sticky.put("insets", box(free.left, free.top, width - free.right, height - free.bottom)).put("busy", box(now.left - free.left, now.top - free.top, free.right - now.right, free.bottom - now.bottom))
         run("engine.push($sticky)")
     }
+    /** The car reports a touch as a point; the page receives it as a real finger, so every button works as on the phone. */
+    fun tap(x: Float, y: Float) {
+        val at = SystemClock.uptimeMillis(); fun touch(action: Int, time: Long) { val w = web ?: return; val e = MotionEvent.obtain(at, time, action, x, y, 0); e.source = InputDevice.SOURCE_TOUCHSCREEN; w.dispatchTouchEvent(e); e.recycle() }
+        touch(MotionEvent.ACTION_DOWN, at); postDelayed({ touch(MotionEvent.ACTION_UP, SystemClock.uptimeMillis()) }, 50)
+    }
+    fun drag(dx: Float, dy: Float) { val k = resources.displayMetrics.density; run("engine.drag(${dx / k},${dy / k})") }
+    fun pinch(factor: Float) = run("engine.pinch($factor)")
+    fun endTrip() = run("engine.drive.end()")
     /** Closes an open panel. [done] hears false when there was nothing to close. */
     fun back(done: (Boolean) -> Unit) { val w = web; if (!ready || w == null) done(false) else w.evaluateJavascript("engine.back()") { done(it == "true") } }
     fun nextCamera() = run("engine.camera()")

@@ -21,6 +21,7 @@ import { City } from './city.js';
 import { Gov } from './gov.js';
 import { Signs } from './signs.js';
 import { work } from './work.js';
+import { Hands, scroller, trip } from './car.js';
 import { move, Nav } from './nav.js';
 import { Drive, store } from './drive.js';
 import { Track } from './track.js';
@@ -107,14 +108,18 @@ addEventListener('resize', resize); addEventListener('storage', (e) => { if (e.k
 /* Called by the Android host, and by the preview controls. */
 window.engine = {
   push(d) {
-    const { insets: i, ...r } = d, key = r.key !== undefined && r.key !== world.key; if (key) feeds.retry('flow');
+    const { insets: i, busy, ...r } = d, key = r.key !== undefined && r.key !== world.key; if (key) feeds.retry('flow');
     if (i) { Object.assign(insets, i); for (const k of 'ltrb') document.documentElement.style.setProperty(`--${k}`, `${insets[k]}px`); resize(); }
+    if (busy) { const S = document.documentElement.style; S.setProperty('--bt', `${busy.t}px`); S.setProperty('--br', `${busy.r}px`); } // the host's own buttons come and go over the corner of the signs
     if (r.plate !== undefined) hero.setPlate(r.plate); if (r.pos) world.stale = false; Object.assign(world, r); if (key) { drive.replan(); again = true; }
+    if (surface && !window.engine.manual && window.engine.ready && performance.now() - beat > 1200) { const n = performance.now(), dt = Math.min((n - beat) / 1000, 1.5); if (n - blind > 450) { blind = n; step(Math.min(dt, 0.5), n / 1000); } } // another app fills the car's screen: no pictures, but the way is still followed and spoken
   },
+  /** Gestures as the car reports them: distances like a scroll's, factors above 1 closer. */
+  drag(dx, dy) { const e = scroller(document); if (e) e.scrollTop += dy; else city.drag(-dx, -dy); }, pinch(k) { if (k > 0 && !scroller(document)) city.zoomBy(1 / k); },
   traffic, camera() { mode = (mode + 1) % MODES.length; }, nav, city, drive, place, gov, signs, glass, rail, work, streets, line: () => line, toast: (t) => drive.toast(t), back: () => drive.back() || menu.back(), setMode(m) { mode = Math.max(0, MODES.indexOf(m)); },
   world, road, traffic, sky, now: null, ready: false, quality,
 };
-let repop = true; const cam = new THREE.Vector3(0, 2.3, 8), tgt = new THREE.Vector3(0, 1, -6), CP = new THREE.Vector3(), CT = new THREE.Vector3(), V0 = new THREE.Vector3(0, 0.9, 0);
+let repop = true, beat = 0, blind = 0; const hands = new Hands(); const cam = new THREE.Vector3(0, 2.3, 8), tgt = new THREE.Vector3(0, 1, -6), CP = new THREE.Vector3(), CT = new THREE.Vector3(), V0 = new THREE.Vector3(0, 0.9, 0);
 
 const timeNow = () => window.engine.now ?? Date.now();
 /* Which road is the car on, and what does the map know about it? */
@@ -187,11 +192,12 @@ function draw() {
 }
 function frame(ms) {
   requestAnimationFrame(frame); if (window.engine.paused || document.hidden) { clock = null; return; } if (quality.skip(ms)) return;
-  const t = ms / 1000, raw = clock == null ? 0 : t - clock, dt = clock == null ? 0.016 : Math.min(raw, 0.2); clock = t; step(dt, t); draw(); window.engine.ready = true; quality.measure(raw);
+  beat = performance.now(); const t = ms / 1000, raw = clock == null ? 0 : t - clock, dt = clock == null ? 0.016 : Math.min(raw, 0.2); clock = t; step(dt, t); draw(); window.engine.ready = true; quality.measure(raw);
 }
 window.engine.step = (dt, t) => { step(dt, t); }; window.engine.draw = draw; window.engine.info = renderer.info; window.engine.renderer = renderer; window.engine.scene = scene; window.engine.cam = { camera, cam, tgt, look, hero };
 Promise.all([['"Heebo Variable"', 'אZ0'], ['Arimo', 'Aa0'], ['"Noto Sans Arabic"', 'بي']].map(([f, t]) => document.fonts.load(`700 40px ${f}`, t))).catch(() => {}).finally(() => { window.engine.manual = query.has('manual'); resize(); host?.ready(); bar?.classList.add('out'); setTimeout(() => bar?.remove(), 1000); if (!query.has('manual')) requestAnimationFrame(frame); else window.engine.ready = true; });
 
-if (query.has('clean') || surface) document.getElementById('dock').hidden = true; // the navigation surface has its own buttons
+if (query.has('clean')) document.getElementById('dock').hidden = true;
 const menu = new Menu(window.engine, { feeds, onCamera: (v) => window.engine.setMode(v), onQuality: (v) => quality.hold(v === 'auto' ? null : +v), onVoice: (v) => { voice = v === 'on'; }, onRoute: (k, v) => { nav.opts[k] = v === 'on'; drive.replan(); } });
 setInterval(() => menu.update(), 500);
+if (surface) { document.body.classList.add('car'); let told = ''; setInterval(() => { document.body.classList.toggle('rolling', hands.update(world.speed, 0.5)); const j = nav.on ? trip(nav.view, nav.dest, world.road?.name) : null, s = j ? JSON.stringify(j) : ''; if (nav.on && !j) return; if (s !== told) { told = s; host?.trip?.(s); } }, 500); }
