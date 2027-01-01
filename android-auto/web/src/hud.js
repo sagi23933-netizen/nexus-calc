@@ -27,6 +27,7 @@ export class Hud {
     const kmh = Math.round(w.show * 3.6), lim = w.road?.limit, over = lim && kmh > lim + 3; set('speed', String(kmh)); document.body.classList.toggle('over', !!over); document.body.classList.toggle('fast', kmh > 99); this.#limit(lim); set('hm', time.text);
     // The weather stands beside the time only once it has really been measured.
     const we = w.weather, live = !!we.live && we.temp != null, kind = live ? skyKind(we.code, day) : ''; if (kind !== this.kind) { this.kind = kind; $('wIcon').innerHTML = kind ? skyPicture(kind) : ''; $('wIcon').setAttribute('aria-label', kind ? weatherName(we.code) : ''); } set('deg', live ? `${Math.round(we.temp)}°C` : '');
+    const at = w.road && !w.offroad ? w.where ?? '' : ''; set('street', at); $('where').hidden = !at;
     const e = $('lamp'), on = lamp != null && lamp < (e.classList.contains('on') ? 195 : 170); e.classList.toggle('on', on); if (on) { const m = metres(lamp), q = e.lastElementChild; if (q.textContent !== m) q.textContent = m; }
     const t = trouble(w); if (t) set('note', t); $('note').hidden = !t; this.#sprint(w, kmh);
   }

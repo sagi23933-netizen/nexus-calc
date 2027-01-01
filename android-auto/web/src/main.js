@@ -145,6 +145,7 @@ function follow(dt) {
   if (world.show > 2) here.moved = true; if (line) line.survey(g, along, place); if (!!line !== !!was) repop = true; road.follow(line, along);
   if (!line) { world.road = null; return; } world.offroad = false; const c = line.cell(Math.floor(along / 25)); if (!c) { world.road ??= null; return; }
   if (c !== follow.c || now - (follow.t ?? 0) > 2000) { follow.c = c; follow.t = now; const n = !c.name || !c.ref ? place.name(x, y, here.heading) : null; world.road = { ...c, name: c.name || n?.name || '', ref: c.ref || n?.ref || '', limit: c.limit ?? nav.view?.limit ?? null }; }
+  if (now - (follow.w ?? 0) > 400) { follow.w = now; const s = world.road?.name, n = s && !world.offroad ? place.fronts.number(x, y, (a, b) => place.kerb(a, b)?.name === s) : ''; world.where = world.offroad ? '' : [s || (world.road?.ref ? `כביש ${world.road.ref}` : ''), n].filter(Boolean).join(' '); }
 }
 const roadHere = () => { const l = line.locate(AT.x, AT.y, along), q = line.at(l.d + 5, LA); return Math.abs(l.off) < 24 ? { heading: (q.h * 180) / Math.PI, off: l.off } : null; };
 function step(dt, t) {

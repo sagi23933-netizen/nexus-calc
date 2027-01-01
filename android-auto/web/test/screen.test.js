@@ -1,3 +1,4 @@
+import { paint } from '../src/fronts.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -20,6 +21,7 @@ test('the sky picture follows the measured weather and the sun', () => {
   assert.deepEqual([[0, true], [0, false], [1, true], [2, false], [3, true], [45, true], [55, true], [63, false], [73, true], [81, true], [86, true], [95, false]].map(([c, d]) => skyKind(c, d)), ['clear-day', 'clear-night', 'part-day', 'part-night', 'cloud', 'fog', 'drizzle', 'rain', 'snow', 'rain', 'snow', 'storm']);
   for (const k of ['clear-day', 'clear-night', 'part-day', 'part-night', 'cloud', 'fog', 'drizzle', 'rain', 'snow', 'storm']) assert.ok(!/undefined|NaN/.test(skyPicture(k)));
 });
+test('a shop keeps the colours of its chain, and any other name always gets the same board', () => { assert.deepEqual(paint('סופר-פארם דיזנגוף'), paint('Super-Pharm')); assert.deepEqual(paint('בנק לאומי'), ['#1a4fa0', '#fff']); assert.deepEqual(paint('המכולת של משה'), paint('המכולת של משה')); assert.equal(paint('המכולת של משה').length, 2); });
 test('the screen says what is missing, and nothing when all is well', () => { assert.match(trouble({ perm: false }), /הרשאת/); assert.match(trouble({ perm: true }), /מיקום/); assert.equal(trouble({ perm: true, pos: {}, road: {} }), ''); });
 test('wheels are found in a car body and everything in them turns about the hub', () => {
   const geo = (g) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', g.attributes.position.clone()); q.setIndex(g.index.clone()); return q; }, wheel = (x, z, r = 0.33) => new THREE.CylinderGeometry(r, r, 0.22, 24).rotateZ(Math.PI / 2).translate(x, 0.33, z), parts = [];
